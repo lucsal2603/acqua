@@ -145,12 +145,10 @@ const CALC_MS = 2300;
  */
 export function Calculating({ surface, centerY }: { surface: SharedValue<number>; centerY: number }) {
   const float = useSharedValue(0);
-  const ripple = useSharedValue(0);
   const wet = useSharedValue(0);
   useEffect(() => {
     float.value = withRepeat(withTiming(1, { duration: 1100, easing: ease.inOut }), -1, true);
-    ripple.value = withRepeat(withTiming(1, { duration: 2200, easing: ease.out }), -1, false);
-  }, [float, ripple]);
+  }, [float]);
   useAnimatedReaction(
     () => surface.value < centerY,
     (isWet, was) => {
@@ -161,16 +159,10 @@ export function Calculating({ surface, centerY }: { surface: SharedValue<number>
   const dropStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -4 + float.value * 8 }, { rotate: `${-4 + float.value * 8}deg` }] }));
   const blue = useAnimatedStyle(() => ({ opacity: 1 - wet.value }));
   const white = useAnimatedStyle(() => ({ opacity: wet.value }));
-  const rippleStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(wet.value, [0, 1], ['rgba(10,149,255,0.5)', 'rgba(255,255,255,0.7)']),
-    opacity: interpolate(ripple.value, [0, 0.15, 1], [0, 1, 0]),
-    transform: [{ scaleX: 0.4 + ripple.value * 1.4 }, { scaleY: 0.4 + ripple.value * 0.6 }],
-  }));
   const textStyle = useAnimatedStyle(() => ({ color: interpolateColor(wet.value, [0, 1], [C.ink, C.white]) }));
   return (
     <View style={{ alignItems: 'center' }}>
       <View style={{ width: 70, height: 64, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Animated.View style={[styles.ripple, rippleStyle]} />
         <Animated.View style={[{ position: 'absolute', top: 0 }, dropStyle]}>
           <Animated.View style={blue}>
             <Icon name="drop" size={44} color={C.dot} fill={C.dot} stroke={1.2} />
@@ -270,7 +262,6 @@ export function Bottles({ goal }: { goal: number }) {
 }
 
 const styles = StyleSheet.create({
-  ripple: { width: 46, height: 12, borderRadius: 23, borderWidth: 1.5 },
   calcText: { fontFamily: F.semibold, fontSize: 19, letterSpacing: -0.3, marginTop: 16 },
   mark: { fontFamily: F.heavy, color: C.ink, includeFontPadding: false },
 });
