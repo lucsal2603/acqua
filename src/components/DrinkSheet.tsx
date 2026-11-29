@@ -31,7 +31,8 @@ export function DrinkSheet({ open, initial, bottomInset, caffeineToday, caffeine
   }, [open, v]);
 
   const backdrop = useAnimatedStyle(() => ({ opacity: v.value }));
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - v.value) * 520 }] }));
+  // chiuso: completamente fuori schermo e invisibile
+  const panel = useAnimatedStyle(() => ({ opacity: v.value > 0.01 ? 1 : 0, transform: [{ translateY: (1 - v.value) * 900 }] }));
 
   const b = bev(kind);
   const pick = (k: DrinkKind) => {

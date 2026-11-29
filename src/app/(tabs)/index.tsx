@@ -20,7 +20,7 @@ import { QUICK } from '@/lib/drinkIcon';
 import { bev, caffeineOf, DrinkKind, hydration } from '@/lib/drinks';
 import { dayLong, hhmm, ml, monthName } from '@/lib/format';
 import { dur, ease } from '@/lib/motion';
-import { expectedBy, sipPlan, todaySips } from '@/lib/plan';
+import { todaySips } from '@/lib/plan';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 import type { Drink } from '@/lib/model';
@@ -84,15 +84,11 @@ export default function Today() {
     firstCurve: INTRO_CURVE,
   });
   const now = useClock();
-  const expected = expectedBy(now, goal, settings);
-  const pacePct = goal > 0 ? expected / goal : 0;
-  const ahead = total >= expected;
   const left = Math.max(goal - total, 0);
   const reached = total >= goal;
   const todayDate = new Date(today + 'T12:00:00');
   const lastT = todayDrinks.length ? todayDrinks[todayDrinks.length - 1].t : null;
   const nextSip = todaySips(now, lastT, total, goal, settings)[0];
-  const plan = sipPlan(goal, settings);
 
   // pannello "Cosa bevi?"
   const [sheet, setSheet] = useState<{ open: boolean; key: number; kind: DrinkKind; ml?: number }>({ open: false, key: 0, kind: 'acqua' });
@@ -119,15 +115,19 @@ export default function Today() {
     undoTimer.current = setTimeout(() => setUndo(null), 3800);
   };
 
-  const status = (() => {
-    if (reached) return pct >= 1.5 ? 'Oltre il bordo. Ottimo lavoro.' : 'Hai completato la giornata.';
-    if (total === 0) return 'Inizia con un bicchiere d’acqua.';
-    if (ahead) return 'Sei in anticipo sul tuo ritmo.';
-    return `Un po’ indietro: ${ml(expected - total)} ml per rimetterti in pari.`;
-  })();
-
   const heroTop = insets.top + 86;
   const displaySize = Math.min(W * 0.3, 128);
+
+  // una sola frase che dice cosa fare
+  const message = reached
+    ? pct >= 1.5
+      ? 'Obiettivo superato.'
+      : 'Obiettivo raggiunto.'
+    : total === 0
+      ? 'Inizia con un bicchiere d’acqua.'
+      : `Ti mancano ${ml(left)} ml`;
+  const detail = reached ? 'Ottimo lavoro, per oggi ci sei.' : nextSip ? `Prossimo sorso alle ${hhmm(nextSip)}` : null;
+  const caffeineAlert = caffeine >= caffeineMax * 0.75;
 
   const heroText = (
     <View style={[styles.hero, { top: heroTop }]} pointerEvents="none">
@@ -151,49 +151,32 @@ export default function Today() {
           ml
         </WaterText>
       </View>
-      <WaterText surface={surfaceNow} offsetY={0} dry={C.muted} wet="rgba(255,255,255,0.85)" style={styles.meta}>
-        DI {ml(goal)} ML · {Math.round(pct * 100)}%
+      <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.88)" style={styles.of}>
+        di {ml(goal)} ml
       </WaterText>
-      <View style={{ flexDirection: 'row', marginTop: 22 }}>
-        <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={styles.headline}>
-          {reached ? 'Obiettivo raggiunto' : `Ancora ${ml(left)} ml`}
-        </WaterText>
-        <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.headline}>
-          .
-        </WaterText>
-      </View>
-      <WaterText
-        surface={surfaceNow}
-        offsetY={0}
-        dry={C.inkSoft}
-        wet="rgba(255,255,255,0.9)"
-        style={[styles.status, { maxWidth: W * 0.8 }]}
-      >
-        {status}
+      <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={[styles.message, { maxWidth: W - 48 }]}>
+        {message}
       </WaterText>
-      {nextSip ? (
-        <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={[styles.meta, { marginTop: 14 }]}>
-          PROSSIMO SORSO {hhmm(nextSip)} · {plan.sipMl} ML
+      {detail ? (
+        <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.88)" style={styles.detail}>
+          {detail}
         </WaterText>
       ) : null}
-      {caffeine > 0 ? (
+      {caffeineAlert ? (
         <WaterText
           surface={surfaceNow}
           offsetY={0}
-          dry={caffeine > caffeineMax ? C.danger : caffeine >= caffeineMax * 0.75 ? C.flame : C.inkSoft}
+          dry={caffeine > caffeineMax ? C.danger : C.flame}
           wet={C.white}
-          style={[styles.meta, { marginTop: 6 }]}
+          style={styles.caffeine}
         >
-          CAFFEINA {caffeine} / {caffeineMax} MG
-          {caffeine > caffeineMax ? ' · LIMITE SUPERATO' : caffeine >= caffeineMax * 0.75 ? ' · QUASI AL LIMITE' : ''}
+          {caffeine > caffeineMax ? 'Limite di caffeina superato' : 'Quasi al limite di caffeina'} · {caffeine} / {caffeineMax} mg
         </WaterText>
       ) : null}
     </View>
   );
 
-  const paceY = levelFor(pacePct);
   const floatY = H - insets.bottom - TAB_BAR_SPACE - 92 - 40;
-  const showPace = !reached && pacePct > 0.04 && pacePct < 0.98;
 
   return (
     <View
@@ -206,15 +189,6 @@ export default function Today() {
       <Backdrop />
       <Water width={W} height={H} surface={surfaceNow} />
 
-      {/* Linea del ritmo: dove dovresti essere a quest'ora */}
-      {showPace ? (
-        <View pointerEvents="none" style={[styles.pace, { top: paceY }]}>
-          <View style={[styles.paceLine, { borderColor: ahead ? 'rgba(255,255,255,0.55)' : 'rgba(11,18,22,0.22)' }]} />
-          <T variant="label" size={9} color={ahead ? 'rgba(255,255,255,0.9)' : C.muted} style={styles.paceLabel}>
-            ritmo
-          </T>
-        </View>
-      ) : null}
 
       {heroText}
 
@@ -334,12 +308,10 @@ const styles = StyleSheet.create({
   numberRow: { flexDirection: 'row', alignItems: 'flex-end' },
   display: { fontFamily: F.heavy, includeFontPadding: false },
   unit: { fontFamily: F.semibold, fontSize: 26, marginLeft: 6 },
-  meta: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, marginTop: 6 },
-  headline: { fontFamily: F.semibold, fontSize: 22, letterSpacing: -0.3 },
-  status: { fontFamily: F.regular, fontSize: 15, lineHeight: 21, marginTop: 4 },
-  pace: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
-  paceLine: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', marginLeft: 24 },
-  paceLabel: { marginHorizontal: 10 },
+  of: { fontFamily: F.medium, fontSize: 20, marginTop: 2 },
+  message: { fontFamily: F.semibold, fontSize: 18, lineHeight: 24, marginTop: 26, letterSpacing: -0.2 },
+  detail: { fontFamily: F.regular, fontSize: 17, lineHeight: 23, marginTop: 2 },
+  caffeine: { fontFamily: F.medium, fontSize: 14, marginTop: 10 },
   quick: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 8 },
   tile: { height: 92, alignItems: 'center', justifyContent: 'center', gap: 6 },
   moreText: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
