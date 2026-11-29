@@ -206,10 +206,9 @@ function Bottle({ fill, delay, id, height = 132 }: { fill: number; delay: number
   const top = 24; // dove l'acqua è "piena" (sotto il collo)
   const bottom = 145;
   const y = bottom - (bottom - top) * f;
-  // superficie con una piccola onda
-  let wave = `M0 ${y}`;
-  for (let x = 0; x <= 60; x += 4) wave += ` L${x} ${(y + Math.sin((x / 60) * Math.PI * 2) * 1.6).toFixed(2)}`;
-  wave += ' L60 150 L0 150 Z';
+  // superficie piana con un leggero menisco simmetrico (l'acqua risale appena sui bordi)
+  const surfaceLine = `M0 ${y - 1.2} Q30 ${y + 1.2} 60 ${y - 1.2}`;
+  const wave = `${surfaceLine} L60 150 L0 150 Z`;
   const width = (height * 60) / 150;
   return (
     <Svg width={width} height={height} viewBox="0 0 60 150">
@@ -233,7 +232,7 @@ function Bottle({ fill, delay, id, height = 132 }: { fill: number; delay: number
       {/* acqua */}
       <G clipPath={`url(#${id}-clip)`}>
         {f > 0.001 ? <Path d={wave} fill={`url(#${id}-water)`} /> : null}
-        {f > 0.001 ? <Path d={wave.split(' L60 150')[0]} stroke="rgba(255,255,255,0.8)" strokeWidth={1.2} fill="none" /> : null}
+        {f > 0.001 ? <Path d={surfaceLine} stroke="rgba(255,255,255,0.8)" strokeWidth={1.2} fill="none" /> : null}
       </G>
       {/* riflesso e tacche */}
       <Path d="M11 54 V124" stroke="rgba(255,255,255,0.75)" strokeWidth={3} strokeLinecap="round" />
