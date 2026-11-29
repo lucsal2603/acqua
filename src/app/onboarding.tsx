@@ -302,7 +302,7 @@ function GoalReveal({ goal, glasses, interval }: { goal: number; glasses: number
   );
 }
 
-function BigButton({ icon, handlers }: { icon: 'plus' | 'minus'; handlers: { onPressIn: () => void; onPressOut: () => void } }) {
+function BigButton({ icon, handlers }: { icon: 'plus' | 'minus'; handlers: { onPressIn: () => void; onPressOut: () => void; onPress: () => void } }) {
   return (
     <PressableScale {...handlers} haptic="none" scaleTo={0.86} accessibilityLabel={icon === 'plus' ? 'Aumenta' : 'Diminuisci'}>
       <Glass radius={999} interactive style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center' }}>

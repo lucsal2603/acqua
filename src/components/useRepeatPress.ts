@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
  */
 export function useRepeatPress(onStep: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stepped = useRef(false); // il passo è già avvenuto alla pressione
   const stepRef = useRef(onStep);
   useEffect(() => {
     stepRef.current = onStep;
@@ -29,10 +30,17 @@ export function useRepeatPress(onStep: () => void) {
   const start = () => {
     stop();
     stepRef.current();
+    stepped.current = true;
     timer.current = setTimeout(() => tick(0), 380);
+  };
+
+  // tocco rapidissimo: se la pressione non è stata registrata, conta comunque un passo
+  const press = () => {
+    if (!stepped.current) stepRef.current();
+    stepped.current = false;
   };
 
   useEffect(() => stop, []);
 
-  return { onPressIn: start, onPressOut: stop };
+  return { onPressIn: start, onPressOut: stop, onPress: press };
 }

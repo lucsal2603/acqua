@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
@@ -109,19 +110,63 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** Ripartizione del giorno: acqua, altre bevande, caffeina. */
-function Split({ water, other, caffeine }: { water: number; other: number; caffeine: number }) {
-  const sum = water + other || 1;
+/** Ciambella del giorno: quanto conta ogni bevanda, con la quota d'acqua al centro. */
+function Donut({ drinks, caffeine }: { drinks: Drink[]; caffeine: number }) {
+  const byKind = new Map<string, number>();
+  for (const d of drinks) byKind.set(d.kind ?? 'acqua', (byKind.get(d.kind ?? 'acqua') ?? 0) + hydration(d.ml, d.kind));
+  const parts = [...byKind.entries()].map(([k, v]) => ({ b: bev(k as Drink['kind']), v })).sort((a, b) => b.v - a.v);
+  const sum = parts.reduce((s2, p) => s2 + p.v, 0) || 1;
+  const size = 132;
+  const r = 50;
+  const stroke = 18;
+  const circ = 2 * Math.PI * r;
+  const gap = parts.length > 1 ? 3 : 0;
+  const lens = parts.map((p) => (p.v / sum) * circ);
+  const starts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
+  const water = byKind.get('acqua') ?? 0;
   return (
-    <View style={{ marginTop: 14 }}>
-      <View style={styles.splitBar}>
-        <View style={{ flex: water / sum, backgroundColor: C.waterMid }} />
-        {other > 0 ? <View style={{ flex: other / sum, backgroundColor: OTHER_BOTTOM }} /> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+          {parts.map((p, i) => (
+              <Circle
+                key={p.b.key}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                stroke={p.b.tint}
+                strokeWidth={stroke}
+                fill="none"
+                strokeDasharray={`${Math.max(lens[i] - gap, 1)} ${circ}`}
+                strokeDashoffset={-starts[i]}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+          ))}
+        </Svg>
+        <T variant="number" size={22}>
+          {Math.round((water / sum) * 100)}%
+        </T>
+        <T variant="body" size={12} color={C.muted}>
+          acqua
+        </T>
       </View>
-      <View style={[styles.legend, { justifyContent: 'flex-start', gap: 14, marginTop: 8 }]}>
-        <Legend color={C.waterMid} label={`Acqua ${ml(water)} ml`} />
-        {other > 0 ? <Legend color={OTHER_BOTTOM} label={`Altre ${ml(other)} ml`} /> : null}
-        {caffeine > 0 ? <Legend color={C.flame} label={`Caffeina ${caffeine} mg`} /> : null}
+      <View style={{ flex: 1, gap: 8 }}>
+        {parts.map((p) => (
+          <View key={p.b.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.b.tint }} />
+            <T variant="body" size={14} color={C.ink} style={{ flex: 1 }}>
+              {p.b.label}
+            </T>
+            <T variant="body" size={14} color={C.inkSoft}>
+              {ml(p.v)} ml
+            </T>
+          </View>
+        ))}
+        {caffeine > 0 ? (
+          <T variant="body" size={12} color={C.flame} style={{ marginTop: 2 }}>
+            Caffeina {caffeine} mg
+          </T>
+        ) : null}
       </View>
     </View>
   );
@@ -175,9 +220,17 @@ function DayView() {
               ml
             </T>
           </View>
-          <T variant="label">{goal ? `di ${ml(goal)} ml · ${Math.round((total / goal) * 100)}%` : 'nessun dato'}</T>
-          {total > 0 ? <Split water={waterOfDay(day)} other={total - waterOfDay(day)} caffeine={caffeineOfDay(day)} /> : null}
+          <T variant="body" size={18} color={C.inkSoft}>
+            {goal ? `di ${ml(goal)} ml · ${Math.round((total / goal) * 100)}%` : 'Nessun dato'}
+          </T>
         </Reveal>
+        {total > 0 ? (
+          <Reveal delay={stagger * 3.5} style={{ marginTop: 18 }}>
+            <Glass radius={26} style={{ padding: 18 }}>
+              <Donut drinks={drinks} caffeine={caffeineOfDay(day)} />
+            </Glass>
+          </Reveal>
+        ) : null}
 
         <Reveal delay={stagger * 4} style={{ marginTop: 22 }}>
           <Glass radius={24} style={{ padding: 18 }}>

@@ -9,13 +9,15 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4) · Prova nel browser: ht
 ## Funzionalità
 
 - **Obiettivo su misura**: 33 ml per kg di peso, più attività fisica (sedentario → intenso) ed esigenze individuali (clima caldo, gravidanza, allattamento). Si può anche impostare a mano.
-- **Registrazione rapida**: tazza 150, bicchiere 250, bottiglia 500, borraccia 750 ml, con "Annulla" immediato.
-- **Altre bevande**: con "Altro" (o tenendo premuto un pulsante) si sceglie tra acqua, espresso, caffè lungo, cappuccino, tè, latte, succo e cola. Ognuna conta in parte per l'obiettivo (es. caffè 80%).
+- **Registrazione rapida**: scegli la bevanda, regola la quantità con − e + (tenendo premuto accelera) e premi Aggiungi; "Annulla" immediato.
+- **Altre bevande**: acqua, espresso, caffè lungo, cappuccino, tè, latte, succo e cola. Ognuna conta in parte per l'obiettivo (es. caffè 80%).
 - **Caffeina**: contatore giornaliero con limite indicativo EFSA (400 mg, 200 mg in gravidanza o allattamento) e avviso quando ci si avvicina.
 - **Acqua viva**: la schermata si riempie con onde in parallasse; a ogni sorso il livello sale con un leggero rimbalzo, salgono le bolle e il testo diventa bianco quando l'acqua lo sommerge.
-- **Schermata Oggi essenziale**: quanto hai bevuto, l'obiettivo, quanto manca e l'ora del prossimo sorso.
+- **Mascotte**: una goccia di vetro che si riempie con i progressi del giorno, sbatte le palpebre e cambia espressione (sonnolenta, sorridente, felice).
+- **Schermata Oggi**: settimana con un cerchio per giorno, mascotte, quanto hai bevuto e il prossimo sorso; sotto si sceglie la bevanda e la quantità e si preme Aggiungi.
+- **Festa** a obiettivo raggiunto, con la mascotte felice.
 - **Promemoria a intervalli giusti**: l'obiettivo viene diviso in sorsi da circa 250 ml distribuiti tra sveglia e buonanotte (es. 2.550 ml → uno ogni 1 h 30 min). Il conto riparte dall'ultimo bicchiere e a obiettivo raggiunto si fermano. Sulla versione web arrivano solo con la pagina aperta.
-- **Storico**: giorno (ora per ora e registro), settimana (provette d'acqua), mese (calendario che si riempie).
+- **Storico**: giorno (ciambella per bevanda, ora per ora e registro), settimana (provette d'acqua), mese (calendario che si riempie).
 - **Serie e traguardi**: giorni consecutivi a obiettivo, 15 medaglie da sbloccare con notifica di festa (tra cui "Pausa caffè" e "Assaggiatore").
 - **Widget**: su iPhone mostra il progresso e permette di aggiungere 150/250/500 ml direttamente dalla Home (anche ad app chiusa, poi si sincronizza); su Android mostra il progresso.
 
