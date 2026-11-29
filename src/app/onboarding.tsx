@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { Toggle } from '@/components/Controls';
@@ -25,6 +25,7 @@ import { C, F } from '@/lib/theme';
 /** Livello dell'acqua per passo: 0 benvenuto, 1 peso, 2 attività, 3 esigenze, 4 calcolo, 5 obiettivo. */
 const LEVELS = [0.2, 0.3, 0.4, 0.5, 1.06, 0.22];
 const DOTS = 5;
+const STEP_DELAY = 200; // l'acqua parte poco dopo il cambio di contenuto
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
@@ -40,8 +41,23 @@ export default function Onboarding() {
   const levelFor = (p: number) => size.h - (size.h - topLimit) * p;
   const surface = useSharedValue(size.h);
   useEffect(() => {
-    const duration = step === 0 ? 1800 : step === 4 ? CALCULATING_MS : dur.level + 200;
-    surface.value = withTiming(levelFor(LEVELS[step]), { duration, easing: step === 4 ? ease.inOut : ease.soft });
+    const target = levelFor(LEVELS[step]);
+    if (step === 4) {
+      // calcolo: riempie lo schermo con un movimento continuo
+      surface.value = withDelay(STEP_DELAY, withTiming(target, { duration: CALCULATING_MS - STEP_DELAY, easing: ease.inOut }));
+      return;
+    }
+    // ogni passo: breve attesa, salita morbida, supera appena il livello e rimbalza
+    const from = surface.get();
+    const delta = target - from;
+    const over = Math.min(Math.max(Math.abs(delta) * 0.05, 6), 16) * Math.sign(delta);
+    surface.value = withDelay(
+      step === 0 ? 150 : STEP_DELAY,
+      withSequence(
+        withTiming(target + over, { duration: step === 0 ? 1600 : 1200, easing: Easing.bezier(0.33, 0.05, 0.25, 1) }),
+        withSpring(target, { duration: 900, dampingRatio: 0.36 })
+      )
+    );
   }, [step, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // uscita del contenuto prima del cambio passo
@@ -107,11 +123,8 @@ export default function Onboarding() {
 
         {step === 1 && (
           <>
-            <Reveal>
-              <T variant="label">01 — Profilo</T>
-            </Reveal>
             <Reveal delay={stagger}>
-              <T variant="title" size={44} style={{ marginTop: 12, lineHeight: 48 }} dot>
+              <T variant="title" size={44} style={{ lineHeight: 48 }} dot>
                 Il tuo peso
               </T>
             </Reveal>
@@ -140,11 +153,8 @@ export default function Onboarding() {
 
         {step === 2 && (
           <>
-            <Reveal>
-              <T variant="label">02 — Attività</T>
-            </Reveal>
             <Reveal delay={stagger}>
-              <T variant="title" size={44} style={{ marginTop: 12, lineHeight: 48 }} dot>
+              <T variant="title" size={44} style={{ lineHeight: 48 }} dot>
                 Livello di attività
               </T>
             </Reveal>
@@ -181,11 +191,8 @@ export default function Onboarding() {
 
         {step === 3 && (
           <>
-            <Reveal>
-              <T variant="label">03 — Condizioni</T>
-            </Reveal>
             <Reveal delay={stagger}>
-              <T variant="title" size={44} style={{ marginTop: 12, lineHeight: 48 }} dot>
+              <T variant="title" size={44} style={{ lineHeight: 48 }} dot>
                 Esigenze particolari
               </T>
             </Reveal>
@@ -266,11 +273,8 @@ function GoalReveal({ goal, glasses, interval }: { goal: number; glasses: number
   const bottles = Math.ceil(goal / 1000 - 0.04);
   return (
     <>
-      <Reveal>
-        <T variant="label">Il tuo obiettivo</T>
-      </Reveal>
       <Reveal delay={stagger}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
           <T variant="display" size={88} style={{ lineHeight: 92 }}>
             {shown.toFixed(1).replace('.', ',')}
           </T>

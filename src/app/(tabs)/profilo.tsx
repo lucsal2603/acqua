@@ -53,13 +53,12 @@ export default function Profilo() {
         {/* Obiettivo */}
         <Reveal delay={stagger} style={{ marginTop: 22 }}>
           <Glass radius={30} style={{ padding: 22 }}>
-            <T variant="label">Obiettivo giornaliero</T>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
               <T variant="display" size={64} style={{ lineHeight: 68 }}>
                 {ml(shownGoal)}
               </T>
               <T variant="headline" size={20} style={{ marginLeft: 6, marginBottom: 10 }}>
-                ml
+                ml al giorno
               </T>
             </View>
             <View style={styles.breakdown}>
