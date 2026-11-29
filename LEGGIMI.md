@@ -11,6 +11,7 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4) · Prova nel browser: ht
 - **Obiettivo su misura**: 33 ml per kg di peso, più attività fisica (sedentario → intenso) ed esigenze individuali (clima caldo, gravidanza, allattamento). Si può anche impostare a mano.
 - **Niente millilitri da indovinare**: imposti una volta nel Profilo quanto tengono il *tuo* bicchiere, la *tua* bottiglietta e la *tua* borraccia; poi tocchi "Ho finito la borraccia". Per le altre bevande: tazzina, tazza, lattina… I progressi si contano in bicchieri; "Annulla" immediato.
 - **Solo una parte**: un cursore con il contenitore che si riempie (qualche sorso, metà, quasi tutta, tutta).
+- **Se non apri l'app**: il giorno dopo alle 16 "Oggi non hai ancora segnato niente" (ricorda la serie se c'è), poi dopo 2 e 3 giorni, una settimana e due settimane; dal secondo giorno i promemoria normali si fermano. Ogni apertura riprogramma tutto. Si disattiva nel Profilo.
 - **Riepilogo della sera**: "quante volte hai riempito la borraccia oggi?" con un contatore per contenitore; compare la sera nella home e arriva come notifica un'ora e mezza prima di dormire.
 - **Altre bevande**: acqua, espresso, caffè lungo, cappuccino, tè, latte, succo e cola. Ognuna conta in parte per l'obiettivo (es. caffè 80%).
 - **Caffeina**: contatore giornaliero con limite indicativo EFSA (400 mg, 200 mg in gravidanza o allattamento) e avviso quando ci si avvicina.

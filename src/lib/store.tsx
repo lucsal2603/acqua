@@ -62,6 +62,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
   const [unlocked, setUnlocked] = useState<Unlocked>({});
   const [today, setToday] = useState(dayKey());
   const [celebrations, setCelebrations] = useState<Achievement[]>([]);
+  const [openTick, setOpenTick] = useState(0);
 
   // Copie sincrone per i gestori di evento (tocchi rapidi, callback asincrone)
   const logRef = useRef<Log>({});
@@ -119,6 +120,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener('change', async (st) => {
       if (st !== 'active') return;
       setToday(dayKey());
+      setOpenTick((n) => n + 1);
       const fromWidget = await pullWidgetDrinks();
       if (fromWidget.length) commitLog(insertDrinks(logRef.current, fromWidget, goalOf(settingsRef.current)));
     });
@@ -139,9 +141,9 @@ export function SippProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const last = todayDrinks.length ? todayDrinks[todayDrinks.length - 1].t : null;
-    syncReminders(settings, goal, total, last);
+    syncReminders(settings, goal, total, last, stats.streak);
     pushWidget({ day: today, total, goal, streak: stats.streak });
-  }, [ready, settings, goal, total, today, stats.streak, todayDrinks]);
+  }, [ready, settings, goal, total, today, stats.streak, todayDrinks, openTick]);
 
   const addDrink = useCallback(
     (ml: number, kind?: DrinkKind) => {

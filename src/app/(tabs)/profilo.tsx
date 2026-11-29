@@ -183,6 +183,9 @@ export default function Profilo() {
                 }}
               />
             </Row>
+            <Row title="Se non apri Sipp" hint="Un messaggio dopo un giorno, due, tre e una settimana di assenza. Mai più di uno al giorno.">
+              <Toggle value={s.absenceNudges} onChange={(v) => updateSettings({ absenceNudges: v })} />
+            </Row>
             <Row title="Notifica di prova" hint={test && test !== 'sending' ? testMessage[test] : 'Controlla che i promemoria ti arrivino.'}>
               <PressableScale onPress={runTest} scaleTo={0.94} accessibilityLabel="Invia una notifica di prova">
                 <View style={styles.testBtn}>

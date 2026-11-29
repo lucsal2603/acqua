@@ -19,6 +19,8 @@ export type Settings = {
   containers: Containers;
   /** giorno (YYYY-MM-DD) in cui il riepilogo serale è stato fatto o chiuso */
   recapDone?: string;
+  /** messaggi quando non si apre l'app per un giorno o più */
+  absenceNudges: boolean;
 };
 
 export type Containers = { bicchiere: number; bottiglietta: number; borraccia: number };
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wakeHour: 8,
   sleepHour: 23,
   containers: { bicchiere: 250, bottiglietta: 500, borraccia: 750 },
+  absenceNudges: true,
 };
 
 export type Unlocked = Record<string, number>; // id traguardo -> timestamp

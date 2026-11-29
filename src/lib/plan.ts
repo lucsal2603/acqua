@@ -68,50 +68,95 @@ export function daySips(day: Date, goal: number, s: Settings): Date[] {
   return out;
 }
 
-export type Reminder = { date: Date; title: string; body: string; recap?: boolean };
+export type Reminder = { date: Date; title: string; body: string; recap?: boolean; kind?: 'sip' | 'recap' | 'absence' };
 
-/** Tutti i promemoria da programmare (oggi + prossimi giorni), entro il limite di sistema. */
-export function buildReminders(now: Date, s: Settings, goal: number, total: number, lastDrinkT: number | null, days = 3, cap = 60): Reminder[] {
-  // in bicchieri: tutti sanno cos'è un bicchiere, pochi quanti ml bevono
+/**
+ * Messaggi di assenza. Ogni apertura dell'app riprogramma tutto da capo, quindi
+ * arrivano solo se nel frattempo Sipp non è stato aperto.
+ * `day` = giorni dopo l'ultima apertura; `hour` = ora del messaggio.
+ */
+function absenceMessages(streak: number, goalGlasses: number): { day: number; hour: number; title: string; body: string }[] {
+  return [
+    {
+      day: 1,
+      hour: 16,
+      title: 'Oggi non hai ancora segnato niente',
+      body:
+        streak > 1
+          ? `Hai una serie di ${streak} giorni: un paio di bicchieri e la tieni viva.`
+          : `Com’è andata con l’acqua? Bastano due tocchi per segnare i bicchieri di oggi.`,
+    },
+    { day: 2, hour: 11, title: 'Sono due giorni che non ci vediamo', body: `Il tuo obiettivo di ${goalGlasses} bicchieri ti aspetta. Inizia con uno.` },
+    { day: 3, hour: 18, title: 'Tre giorni senza Sipp', body: 'Anche un solo bicchiere conta. Riprendiamo da stasera?' },
+    { day: 7, hour: 11, title: 'È passata una settimana', body: 'Si riparte da un sorso, senza fretta. Sipp ti tiene il conto.' },
+    { day: 14, hour: 11, title: 'Ci manchi un po’', body: 'Quando vuoi ricominciare, Sipp è qui. Non ti scriviamo più finché non torni.' },
+  ];
+}
+
+/** Tutti i promemoria da programmare, entro il limite di sistema (iOS ne tiene 64). */
+export function buildReminders(
+  now: Date,
+  s: Settings,
+  goal: number,
+  total: number,
+  lastDrinkT: number | null,
+  opts: { days?: number; cap?: number; streak?: number } = {}
+): Reminder[] {
+  const { days = 14, cap = 60, streak = 0 } = opts;
   const g = (mlValue: number) => {
     const n = Math.max(1, Math.round(mlValue / 250));
     return n === 1 ? 'un bicchiere' : `${n} bicchieri`;
   };
+  const dayAt = (i: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
   const list: Reminder[] = [];
 
+  // oggi: ogni volta che "tocca" bere
   for (const date of todaySips(now, lastDrinkT, total, goal, s)) {
     const behind = expectedBy(date, goal, s) - total;
     list.push({
       date,
+      kind: 'sip',
       title: 'È ora di un bicchiere d’acqua 💧',
-      body:
-        behind > goal * 0.2
-          ? `Sei un po’ indietro: per rimetterti in pari servono ${g(behind)}.`
-          : `Te ne mancano ${g(goal - total)} per oggi.`,
+      body: behind > goal * 0.2 ? `Sei un po’ indietro: per rimetterti in pari servono ${g(behind)}.` : `Te ne mancano ${g(goal - total)} per oggi.`,
     });
   }
-  for (let i = 1; i <= days; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    daySips(d, goal, s).forEach((date, j) =>
-      list.push({
-        date,
-        title: j === 0 ? 'Buongiorno 💧' : 'È ora di un bicchiere d’acqua 💧',
-        body: j === 0 ? 'Inizia la giornata con un bicchiere d’acqua.' : 'Un bicchiere adesso e resti in pari.',
-      })
-    );
+
+  // domani: promemoria normali (si può bere anche senza aprire l'app)
+  const absence = s.absenceNudges ? absenceMessages(streak, Math.round(goal / 250)) : [];
+  const nudge1 = absence.find((a) => a.day === 1);
+  daySips(dayAt(1), goal, s).forEach((date, j) => {
+    // niente promemoria a ridosso del messaggio di assenza
+    if (nudge1 && Math.abs(date.getTime() - atHour(dayAt(1), nudge1.hour).getTime()) < 45 * MIN) return;
+    list.push({
+      date,
+      kind: 'sip',
+      title: j === 0 ? 'Buongiorno 💧' : 'È ora di un bicchiere d’acqua 💧',
+      body: j === 0 ? 'Inizia la giornata con un bicchiere d’acqua.' : 'Un bicchiere adesso e resti in pari.',
+    });
+  });
+
+  // assenza: un solo messaggio al giorno, dal giorno dopo in poi (i promemoria normali si fermano)
+  for (const a of absence) {
+    if (a.day > days) continue;
+    // l'ora del messaggio resta dentro la giornata dell'utente
+    const hour = Math.min(Math.max(a.hour, s.wakeHour + 1), s.sleepHour - 1);
+    list.push({ date: atHour(dayAt(a.day), hour), kind: 'absence', title: a.title, body: a.body });
   }
-  // riepilogo serale: un'ora e mezza prima di dormire (oggi solo se non è già stato fatto)
+
+  // riepilogo serale: oggi (se non fatto) e domani
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const recaps: Reminder[] = [];
-  for (let i = s.recapDone === todayKey ? 1 : 0; i <= days; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    recaps.push({
-      date: atHour(d, s.sleepHour - 1.5),
+  for (let i = s.recapDone === todayKey ? 1 : 0; i <= 1; i++) {
+    list.push({
+      date: atHour(dayAt(i), s.sleepHour - 1.5),
+      kind: 'recap',
+      recap: true,
       title: 'Riepilogo di oggi',
       body: 'Quante volte hai riempito la borraccia? Tre tocchi e sei aggiornato.',
-      recap: true,
     });
   }
-  const future = (r: Reminder) => r.date.getTime() > now.getTime();
-  return [...recaps.filter(future), ...list.filter(future)].slice(0, cap).sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  return list
+    .filter((r) => r.date.getTime() > now.getTime())
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .slice(0, cap);
 }

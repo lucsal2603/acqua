@@ -28,7 +28,7 @@ export async function askNotificationPermission(): Promise<boolean> {
  * riprogramma tutto: il conto riparte dall'ultimo bicchiere e, a obiettivo raggiunto,
  * per oggi non arriva più niente. iOS tiene al massimo 64 notifiche in coda.
  */
-export async function syncReminders(s: Settings, goal: number, totalToday: number, lastDrinkT: number | null) {
+export async function syncReminders(s: Settings, goal: number, totalToday: number, lastDrinkT: number | null, streak = 0) {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
     if (!s.reminders || !s.onboarded) return;
@@ -40,7 +40,7 @@ export async function syncReminders(s: Settings, goal: number, totalToday: numbe
         importance: AndroidImportance.HIGH,
       });
     }
-    for (const r of buildReminders(new Date(), s, goal, totalToday, lastDrinkT)) {
+    for (const r of buildReminders(new Date(), s, goal, totalToday, lastDrinkT, { streak })) {
       await Notifications.scheduleNotificationAsync({
         content: { title: r.title, body: r.body, data: r.recap ? { type: 'recap' } : {} },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.date, channelId: CHANNEL },

@@ -77,13 +77,13 @@ export async function sendTestNotification(): Promise<TestResult> {
   return (await show('Funziona 💧', 'Da ora ti ricordiamo noi quando bere.')) ? 'ok' : 'denied';
 }
 
-export async function syncReminders(s: Settings, goal: number, totalToday: number, lastDrinkT: number | null) {
+export async function syncReminders(s: Settings, goal: number, totalToday: number, lastDrinkT: number | null, streak = 0) {
   timers.forEach(clearTimeout);
   timers = [];
   if (!supported() || !s.reminders || !s.onboarded || Notification.permission !== 'granted') return;
   const now = Date.now();
   // i timer del browser restano affidabili solo a breve: teniamo le prossime 24 ore
-  for (const r of buildReminders(new Date(), s, goal, totalToday, lastDrinkT, 1)) {
+  for (const r of buildReminders(new Date(), s, goal, totalToday, lastDrinkT, { days: 1, streak })) {
     const delay = r.date.getTime() - now;
     if (delay > 24 * 3600_000) continue;
     timers.push(setTimeout(() => void show(r.title, r.body, r.recap), delay));
