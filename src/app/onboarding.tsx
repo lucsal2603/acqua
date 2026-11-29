@@ -23,7 +23,7 @@ import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
 /** Livello dell'acqua per passo: 0 benvenuto, 1 peso, 2 attività, 3 esigenze, 4 calcolo, 5 obiettivo. */
-const LEVELS = [0.2, 0.3, 0.4, 0.5, 0.36, 0.22];
+const LEVELS = [0.2, 0.3, 0.4, 0.5, 1.06, 0.22];
 const DOTS = 5;
 
 export default function Onboarding() {
@@ -70,7 +70,6 @@ export default function Onboarding() {
 
   const minus = useRepeatPress(() => setWeight((w) => Math.max(30, w - 1)));
   const plus = useRepeatPress(() => setWeight((w) => Math.min(200, w + 1)));
-  const activeNeeds = NEEDS.filter((n) => needs[n.key]).map((n) => n.label);
   const plan = sipPlan(goal.total, DEFAULT_SETTINGS);
   const contentTop = insets.top + 64;
 
@@ -80,7 +79,7 @@ export default function Onboarding() {
       <Water width={size.w} height={size.h} surface={surface} />
 
       {/* avanzamento (nascosto sul benvenuto) */}
-      {step > 0 ? (
+      {step > 0 && step !== 4 ? (
         <View style={[styles.dots, { top: insets.top + 20 }]}>
           {Array.from({ length: DOTS }, (_, i) => {
             const at = Math.min(step - 1, DOTS - 1);
@@ -216,14 +215,9 @@ export default function Onboarding() {
         )}
 
         {step === 4 && (
-          <Calculating
-            rows={[
-              ['Peso', `${weight} kg`],
-              ['Attività', ACTIVITIES.find((a) => a.key === activity)?.label ?? ''],
-              ['Condizioni', activeNeeds.length ? activeNeeds.join(', ') : 'Nessuna'],
-              ['Ritmo della giornata', '08:00–23:00'],
-            ]}
-          />
+          <View style={{ marginTop: size.h * 0.5 - contentTop - 50 }}>
+            <Calculating surface={surface} centerY={size.h * 0.5} />
+          </View>
         )}
 
         {step === 5 && <GoalReveal goal={goal.total} glasses={plan.count} interval={formatInterval(plan.intervalMin)} />}

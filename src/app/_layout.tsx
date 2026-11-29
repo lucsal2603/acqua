@@ -12,13 +12,26 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CelebrationHost } from '@/components/CelebrationHost';
 import { SippProvider, useSipp } from '@/lib/store';
 import { C } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * Sul web un'app non deve comportarsi da pagina: niente selezione del testo
+ * né menu "Copia" alla pressione prolungata (che interromperebbe i pulsanti + e −).
+ */
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent =
+    '*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+    'input,textarea{-webkit-user-select:text;user-select:text}';
+  document.head.appendChild(style);
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 function Root() {
   const { ready } = useSipp();
