@@ -51,8 +51,9 @@ function Bar({ children, style, ref, ...rest }: Omit<ViewProps, 'ref'> & { ref?:
 /** Sul web: barra flottante in vetro che imita la tab bar Liquid Glass di iOS. */
 export default function AppTabs() {
   return (
-    <Tabs>
-      <TabSlot />
+    // altezza piena: senza, sul web le liste si allungano invece di scorrere
+    <Tabs style={styles.fill}>
+      <TabSlot style={styles.fill} />
       <TabList asChild>
         <Bar>
           {ITEMS.map((i) => (
@@ -67,6 +68,7 @@ export default function AppTabs() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1, minHeight: 0, overflow: 'hidden' },
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 22, alignItems: 'center' },
   bar: { flexDirection: 'row', padding: 6 },
   indicator: { position: 'absolute', left: 6, top: 6, bottom: 6, width: ITEM_W, borderRadius: 999, backgroundColor: C.ink },

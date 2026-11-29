@@ -4,7 +4,7 @@
 
 ![Anteprima](anteprima.png)
 
-Video dell'animazione: [`anteprima.mp4`](anteprima.mp4)
+Video dell'animazione: [`anteprima.mp4`](anteprima.mp4) · Prova nel browser: https://lucsal2603.github.io/acqua/
 
 ## Funzionalità
 
@@ -12,7 +12,7 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4)
 - **Registrazione rapida**: tazza 150, bicchiere 250, bottiglia 500, borraccia 750 ml, con "Annulla" immediato.
 - **Acqua viva**: la schermata si riempie con onde in parallasse; a ogni sorso il livello sale con un leggero rimbalzo, salgono le bolle e il testo diventa bianco quando l'acqua lo sommerge.
 - **Linea del ritmo**: mostra dove dovresti essere a quest'ora (ritmo lineare tra sveglia e sonno).
-- **Promemoria intelligenti**: notifiche solo negli orari in cui saresti indietro sul ritmo; ogni sorso le riprogramma, quindi se bevi abbastanza non arrivano.
+- **Promemoria a intervalli giusti**: l'obiettivo viene diviso in sorsi da circa 250 ml distribuiti tra sveglia e buonanotte (es. 2.550 ml → uno ogni 1 h 30 min). Il conto riparte dall'ultimo bicchiere e a obiettivo raggiunto si fermano. Sulla versione web arrivano solo con la pagina aperta.
 - **Storico**: giorno (ora per ora e registro), settimana (provette d'acqua), mese (calendario che si riempie).
 - **Serie e traguardi**: giorni consecutivi a obiettivo, 13 medaglie da sbloccare con notifica di festa.
 - **Widget**: su iPhone mostra il progresso e permette di aggiungere 150/250/500 ml direttamente dalla Home (anche ad app chiusa, poi si sincronizza); su Android mostra il progresso.
@@ -23,6 +23,16 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4)
 - **Tipografia**: Outfit (geometrica, come il marchio) per titoli e numeri grandi; JetBrains Mono per le etichette.
 - **Colori**: carta fredda, inchiostro quasi nero, l'azzurro del punto del marchio `#0A95FF`. I titoli finiscono con il punto azzurro.
 - **Movimento** (`src/lib/motion.ts`): uscita morbida `cubic-bezier(0.23, 1, 0.32, 1)`, micro-interazioni elastiche `cubic-bezier(0.34, 1.9, 0.45, 1)`, loop ambientali lenti.
+
+## Icona
+
+Le icone (iPhone, Android, favicon, avvio) si generano con:
+
+```
+python3 scripts/make-icons.py
+```
+
+Se esiste `assets/logo.png` usa il logo originale; altrimenti ricostruisce il marchio "Sipp." con il font Outfit.
 
 ## Struttura
 

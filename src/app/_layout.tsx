@@ -40,7 +40,7 @@ function Root() {
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: C.paper }} />;
   return (
-    <View style={{ flex: 1, backgroundColor: C.paper }}>
+    <View style={{ flex: 1, backgroundColor: C.paper, overflow: 'hidden' }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.paper }, animation: 'fade' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

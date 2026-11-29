@@ -11,6 +11,7 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
+import { formatInterval, sipPlan } from '@/lib/plan';
 import { ACTIVITIES, NEEDS } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
 import { askNotificationPermission } from '@/lib/reminders';
@@ -24,6 +25,7 @@ export default function Profilo() {
   const { settings: s, updateSettings, goal, breakdown, total, stats, resetAll } = useSipp();
   const shownGoal = useCountUp(goal, 600);
   const manual = s.manualGoal != null;
+  const plan = sipPlan(goal, s);
 
   const confirmReset = () => {
     const go = () => resetAll();
@@ -114,7 +116,11 @@ export default function Profilo() {
 
         <Section title="Promemoria" delay={stagger * 4}>
           <Glass radius={26} style={styles.card}>
-            <Row title="Promemoria intelligenti" hint="Ti avvisiamo solo quando sei indietro sul tuo ritmo, mai subito dopo un sorso." first>
+            <Row
+              title="Promemoria"
+              hint={`Uno ogni ${formatInterval(plan.intervalMin)}, circa ${plan.sipMl} ml. Se bevi prima, il conto riparte da lì; a obiettivo raggiunto si fermano.`}
+              first
+            >
               <Toggle
                 value={s.reminders}
                 onChange={async (v) => {

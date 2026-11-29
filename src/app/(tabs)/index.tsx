@@ -16,9 +16,9 @@ import { Water } from '@/components/Water';
 import { WaterText } from '@/components/WaterText';
 import { useClock } from '@/components/useClock';
 import { QUICK } from '@/lib/drinkIcon';
-import { dateLabel, ml } from '@/lib/format';
+import { dateLabel, hhmm, ml } from '@/lib/format';
 import { dur, ease } from '@/lib/motion';
-import { expectedBy } from '@/lib/reminders';
+import { expectedBy, sipPlan, todaySips } from '@/lib/plan';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 import type { Drink } from '@/lib/model';
@@ -26,7 +26,7 @@ import type { Drink } from '@/lib/model';
 const MIN_LEVEL = 0.035;
 
 export default function Today() {
-  const { total, goal, stats, settings, addDrink, removeDrink, today } = useSipp();
+  const { total, goal, stats, settings, addDrink, removeDrink, today, todayDrinks } = useSipp();
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState({ w: 390, h: 844 });
   const W = size.w;
@@ -68,6 +68,9 @@ export default function Today() {
   const ahead = total >= expected;
   const left = Math.max(goal - total, 0);
   const reached = total >= goal;
+  const lastT = todayDrinks.length ? todayDrinks[todayDrinks.length - 1].t : null;
+  const nextSip = todaySips(now, lastT, total, goal, settings)[0];
+  const plan = sipPlan(goal, settings);
 
   const add = (amount: number, x: number) => {
     const before = total;
@@ -140,6 +143,11 @@ export default function Today() {
       >
         {status}
       </WaterText>
+      {nextSip ? (
+        <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={[styles.meta, { marginTop: 14 }]}>
+          PROSSIMO SORSO {hhmm(nextSip)} · {plan.sipMl} ML
+        </WaterText>
+      ) : null}
     </View>
   );
 

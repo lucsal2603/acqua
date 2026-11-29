@@ -17,6 +17,8 @@ import { ml } from '@/lib/format';
 import { Activity, ACTIVITIES, computeGoal, Needs, NEEDS } from '@/lib/goal';
 import { dur, ease, stagger } from '@/lib/motion';
 import { askNotificationPermission } from '@/lib/reminders';
+import { formatInterval, sipPlan } from '@/lib/plan';
+import { DEFAULT_SETTINGS } from '@/lib/model';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
@@ -249,7 +251,7 @@ function GoalReveal({ goal, breakdown, surface, offsetY }: { goal: number; break
       </Reveal>
       <Reveal delay={stagger * 4}>
         {w(
-          `Ogni giorno. Circa ${Math.round(goal / 250)} bicchieri, distribuiti dalla mattina alla sera.`,
+          `Ogni giorno: un sorso da circa ${sipPlan(goal, DEFAULT_SETTINGS).sipMl} ml ogni ${formatInterval(sipPlan(goal, DEFAULT_SETTINGS).intervalMin)}. Ti avvisiamo noi.`,
           styles.goalBody,
           C.inkSoft,
           'rgba(255,255,255,0.92)'
