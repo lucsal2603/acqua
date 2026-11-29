@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { Toggle } from '@/components/Controls';
@@ -47,16 +47,10 @@ export default function Onboarding() {
       surface.value = withDelay(STEP_DELAY, withTiming(target, { duration: CALCULATING_MS - STEP_DELAY, easing: ease.inOut }));
       return;
     }
-    // ogni passo: breve attesa, salita morbida, supera appena il livello e rimbalza
-    const from = surface.get();
-    const delta = target - from;
-    const over = Math.min(Math.max(Math.abs(delta) * 0.05, 6), 16) * Math.sign(delta);
+    // ogni passo: breve attesa, poi l'acqua si sposta e si ferma morbida sul livello (senza rimbalzo)
     surface.value = withDelay(
       step === 0 ? 150 : STEP_DELAY,
-      withSequence(
-        withTiming(target + over, { duration: step === 0 ? 1600 : 1200, easing: Easing.bezier(0.33, 0.05, 0.25, 1) }),
-        withSpring(target, { duration: 900, dampingRatio: 0.36 })
-      )
+      withTiming(target, { duration: step === 0 ? 1600 : 1300, easing: Easing.bezier(0.33, 0.05, 0.2, 1) })
     );
   }, [step, size.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
