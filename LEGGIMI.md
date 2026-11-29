@@ -9,7 +9,9 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4) · Prova nel browser: ht
 ## Funzionalità
 
 - **Obiettivo su misura**: 33 ml per kg di peso, più attività fisica (sedentario → intenso) ed esigenze individuali (clima caldo, gravidanza, allattamento). Si può anche impostare a mano.
-- **Niente millilitri da indovinare**: scegli la bevanda e il contenitore (sorso, bicchiere, bottiglietta, borraccia; tazzina o doppio per l'espresso…) e premi Aggiungi. I progressi si contano in bicchieri; "Annulla" immediato.
+- **Niente millilitri da indovinare**: imposti una volta nel Profilo quanto tengono il *tuo* bicchiere, la *tua* bottiglietta e la *tua* borraccia; poi tocchi "Ho finito la borraccia". Per le altre bevande: tazzina, tazza, lattina… I progressi si contano in bicchieri; "Annulla" immediato.
+- **Solo una parte**: un cursore con il contenitore che si riempie (qualche sorso, metà, quasi tutta, tutta).
+- **Riepilogo della sera**: "quante volte hai riempito la borraccia oggi?" con un contatore per contenitore; compare la sera nella home e arriva come notifica un'ora e mezza prima di dormire.
 - **Altre bevande**: acqua, espresso, caffè lungo, cappuccino, tè, latte, succo e cola. Ognuna conta in parte per l'obiettivo (es. caffè 80%).
 - **Caffeina**: contatore giornaliero con limite indicativo EFSA (400 mg, 200 mg in gravidanza o allattamento) e avviso quando ci si avvicina.
 - **Acqua viva**: la schermata si riempie con onde in parallasse; a ogni sorso il livello sale con un leggero rimbalzo, salgono le bolle e il testo diventa bianco quando l'acqua lo sommerge.

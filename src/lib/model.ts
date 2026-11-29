@@ -15,7 +15,13 @@ export type Settings = {
   reminders: boolean;
   wakeHour: number;
   sleepHour: number;
+  /** capacità dei TUOI contenitori: si imposta una volta, poi basta "borraccia finita" */
+  containers: Containers;
+  /** giorno (YYYY-MM-DD) in cui il riepilogo serale è stato fatto o chiuso */
+  recapDone?: string;
 };
+
+export type Containers = { bicchiere: number; bottiglietta: number; borraccia: number };
 
 export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
@@ -26,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminders: true,
   wakeHour: 8,
   sleepHour: 23,
+  containers: { bicchiere: 250, bottiglietta: 500, borraccia: 750 },
 };
 
 export type Unlocked = Record<string, number>; // id traguardo -> timestamp

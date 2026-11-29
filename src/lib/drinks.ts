@@ -70,6 +70,22 @@ export const caffeineOf = (ml: number, k?: DrinkKind) => {
   return b.caffeine ? Math.round((b.caffeine * ml) / b.serving) : 0;
 };
 
+/** I contenitori d'acqua dell'utente, con le capacità impostate nel Profilo. */
+export function waterPortions(c: { bicchiere: number; bottiglietta: number; borraccia: number }): Portion[] {
+  return [
+    P('bicchiere', 'Bicchiere', c.bicchiere, 'glass', 'un bicchiere'),
+    P('bottiglietta', 'Bottiglietta', c.bottiglietta, 'bottle', 'una bottiglietta'),
+    P('borraccia', 'Borraccia', c.borraccia, 'flask', 'una borraccia'),
+  ];
+}
+
+/** Testo del pulsante principale: "Ho bevuto un bicchiere", "Ho finito la borraccia". */
+export function finishLabel(p: Portion, b: Beverage): string {
+  if (b.key !== 'acqua') return `Aggiungi ${p.phrase}`;
+  if (p.key === 'bicchiere') return 'Ho bevuto un bicchiere';
+  return `Ho finito la ${p.label.toLowerCase()}`;
+}
+
 /** Un bicchiere "tipo": l'unità che tutti capiscono. */
 export const GLASS_ML = 250;
 

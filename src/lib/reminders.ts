@@ -42,11 +42,19 @@ export async function syncReminders(s: Settings, goal: number, totalToday: numbe
     }
     for (const r of buildReminders(new Date(), s, goal, totalToday, lastDrinkT)) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: r.title, body: r.body },
+        content: { title: r.title, body: r.body, data: r.recap ? { type: 'recap' } : {} },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.date, channelId: CHANNEL },
       });
     }
   } catch {
     // notifiche non disponibili (es. Expo Go): l'app funziona comunque
   }
+}
+
+/** Toccando la notifica del riepilogo si apre direttamente il pannello. */
+export function onRecapOpened(cb: () => void): () => void {
+  const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+    if (res.notification.request.content.data?.type === 'recap') cb();
+  });
+  return () => sub.remove();
 }

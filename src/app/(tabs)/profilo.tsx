@@ -19,6 +19,12 @@ import { askNotificationPermission } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
+const CONTAINER_OPTIONS: { key: 'bicchiere' | 'bottiglietta' | 'borraccia'; label: string; icon: 'glass' | 'bottle' | 'flask'; options: number[] }[] = [
+  { key: 'bicchiere', label: 'Il tuo bicchiere', icon: 'glass', options: [200, 250, 300, 350] },
+  { key: 'bottiglietta', label: 'La tua bottiglietta', icon: 'bottle', options: [330, 500, 750] },
+  { key: 'borraccia', label: 'La tua borraccia', icon: 'flask', options: [500, 750, 1000, 1500] },
+];
+
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 export default function Profilo() {
@@ -96,6 +102,36 @@ export default function Profilo() {
                 );
               })}
             </View>
+          </Glass>
+        </Section>
+
+        <Section title="I tuoi contenitori" delay={stagger * 2.5}>
+          <Glass radius={26} style={styles.card}>
+            <T variant="body" size={13} color={C.muted} style={{ paddingTop: 14, lineHeight: 18 }}>
+              Imposta una volta quanto contengono: poi ti basta toccare “Ho finito la borraccia”.
+            </T>
+            {CONTAINER_OPTIONS.map((c, i) => (
+              <View key={c.key} style={[styles.contRow, i > 0 && styles.contBorder]}>
+                <View style={styles.contHead}>
+                  <Icon name={c.icon} size={20} color={C.dot} stroke={1.7} />
+                  <T variant="headline" size={16}>
+                    {c.label}
+                  </T>
+                </View>
+                <View style={styles.contChips}>
+                  {c.options.map((o) => {
+                    const on = s.containers[c.key] === o;
+                    return (
+                      <PressableScale key={o} onPress={() => updateSettings({ containers: { ...s.containers, [c.key]: o } })} scaleTo={0.92}>
+                        <View style={[styles.contChip, on && styles.contChipOn]}>
+                          <T style={[styles.contChipText, on && { color: C.white }]}>{o >= 1000 ? `${String(o / 1000).replace('.', ',')} L` : `${o} ml`}</T>
+                        </View>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
           </Glass>
         </Section>
 
@@ -280,6 +316,13 @@ const styles = StyleSheet.create({
   wSub: { fontFamily: F.semibold, fontSize: 10, color: 'rgba(255,255,255,0.85)' },
   wTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 6, overflow: 'hidden' },
   wFill: { height: 4, borderRadius: 2, backgroundColor: C.white },
+  contRow: { paddingVertical: 14, gap: 10 },
+  contBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
+  contHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  contChips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  contChip: { paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(11,18,22,0.06)', justifyContent: 'center' },
+  contChipOn: { backgroundColor: C.ink },
+  contChipText: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
   bevHead: { flexDirection: 'row', paddingTop: 14, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
   bevRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
   bevIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 10 },

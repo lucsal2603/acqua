@@ -68,7 +68,7 @@ export function daySips(day: Date, goal: number, s: Settings): Date[] {
   return out;
 }
 
-export type Reminder = { date: Date; title: string; body: string };
+export type Reminder = { date: Date; title: string; body: string; recap?: boolean };
 
 /** Tutti i promemoria da programmare (oggi + prossimi giorni), entro il limite di sistema. */
 export function buildReminders(now: Date, s: Settings, goal: number, total: number, lastDrinkT: number | null, days = 3, cap = 60): Reminder[] {
@@ -100,5 +100,18 @@ export function buildReminders(now: Date, s: Settings, goal: number, total: numb
       })
     );
   }
-  return list.filter((r) => r.date.getTime() > now.getTime()).slice(0, cap);
+  // riepilogo serale: un'ora e mezza prima di dormire (oggi solo se non è già stato fatto)
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const recaps: Reminder[] = [];
+  for (let i = s.recapDone === todayKey ? 1 : 0; i <= days; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    recaps.push({
+      date: atHour(d, s.sleepHour - 1.5),
+      title: 'Riepilogo di oggi',
+      body: 'Quante volte hai riempito la borraccia? Tre tocchi e sei aggiornato.',
+      recap: true,
+    });
+  }
+  const future = (r: Reminder) => r.date.getTime() > now.getTime();
+  return [...recaps.filter(future), ...list.filter(future)].slice(0, cap).sort((a, b) => a.date.getTime() - b.date.getTime());
 }

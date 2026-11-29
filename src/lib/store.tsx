@@ -28,6 +28,7 @@ type Store = {
   celebrations: Achievement[];
   consumeCelebration: () => void;
   addDrink: (ml: number, kind?: DrinkKind) => Drink;
+  addMany: (drinks: Drink[]) => void;
   removeDrink: (day: string, t: number) => void;
   restoreDrink: (day: string, d: Drink) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -152,6 +153,15 @@ export function SippProvider({ children }: { children: ReactNode }) {
     [commitLog]
   );
 
+  const addMany = useCallback(
+    (drinks: Drink[]) => {
+      if (!drinks.length) return;
+      setToday(dayKey());
+      commitLog(insertDrinks(logRef.current, drinks, goalOf(settingsRef.current)));
+    },
+    [commitLog]
+  );
+
   const removeDrink = useCallback(
     (day: string, t: number) => {
       const l = logRef.current;
@@ -193,7 +203,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     ready, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, caffeine, caffeineMax, stats,
-    celebrations, consumeCelebration, addDrink, removeDrink, restoreDrink, updateSettings, resetAll,
+    celebrations, consumeCelebration, addDrink, addMany, removeDrink, restoreDrink, updateSettings, resetAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

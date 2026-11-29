@@ -37,3 +37,7 @@ export async function syncReminders(s: Settings, goal: number, totalToday: numbe
     );
   }
 }
+
+export function onRecapOpened(_cb: () => void): () => void {
+  return () => {};
+}
