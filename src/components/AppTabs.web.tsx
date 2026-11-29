@@ -6,25 +6,26 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 import { Glass } from './Glass';
-import { Icon, IconName } from './Icons';
+import { TabIcon } from './TabIcon';
+import type { TabIconName } from './tabIconSvg';
 import { T } from './Typo';
 
 export const TAB_BAR_SPACE = 104;
 
-const ITEMS: { name: string; href: '/' | '/storico' | '/traguardi' | '/profilo'; label: string; icon: IconName }[] = [
-  { name: 'index', href: '/', label: 'Oggi', icon: 'drop' },
-  { name: 'storico', href: '/storico', label: 'Storico', icon: 'chart' },
-  { name: 'traguardi', href: '/traguardi', label: 'Traguardi', icon: 'trophy' },
-  { name: 'profilo', href: '/profilo', label: 'Profilo', icon: 'user' },
+const ITEMS: { name: string; href: '/' | '/storico' | '/traguardi' | '/profilo'; label: string; icon: TabIconName }[] = [
+  { name: 'index', href: '/', label: 'Oggi', icon: 'oggi' },
+  { name: 'storico', href: '/storico', label: 'Storico', icon: 'storico' },
+  { name: 'traguardi', href: '/traguardi', label: 'Traguardi', icon: 'traguardi' },
+  { name: 'profilo', href: '/profilo', label: 'Profilo', icon: 'profilo' },
 ];
 const ITEM_W = 78;
 
 type ViewRef = Ref<ComponentRef<typeof View>>;
-type BtnProps = Omit<TabTriggerSlotProps, 'ref'> & { label: string; icon: IconName; ref?: ViewRef };
+type BtnProps = Omit<TabTriggerSlotProps, 'ref'> & { label: string; icon: TabIconName; ref?: ViewRef };
 function TabButton({ isFocused, label, icon, ref, ...rest }: BtnProps) {
   return (
     <Pressable ref={ref} {...rest} style={styles.item}>
-      <Icon name={icon} size={22} color={isFocused ? C.white : C.inkSoft} fill={isFocused && icon === 'drop' ? C.white : undefined} />
+      <TabIcon name={icon} active={!!isFocused} size={23} color={isFocused ? C.white : C.inkSoft} />
       <T style={[styles.label, { color: isFocused ? C.white : C.inkSoft }]}>{label}</T>
     </Pressable>
   );
