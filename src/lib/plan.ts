@@ -72,19 +72,22 @@ export type Reminder = { date: Date; title: string; body: string };
 
 /** Tutti i promemoria da programmare (oggi + prossimi giorni), entro il limite di sistema. */
 export function buildReminders(now: Date, s: Settings, goal: number, total: number, lastDrinkT: number | null, days = 3, cap = 60): Reminder[] {
-  const { sipMl } = sipPlan(goal, s);
-  const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  // in bicchieri: tutti sanno cos'è un bicchiere, pochi quanti ml bevono
+  const g = (mlValue: number) => {
+    const n = Math.max(1, Math.round(mlValue / 250));
+    return n === 1 ? 'un bicchiere' : `${n} bicchieri`;
+  };
   const list: Reminder[] = [];
 
   for (const date of todaySips(now, lastDrinkT, total, goal, s)) {
     const behind = expectedBy(date, goal, s) - total;
     list.push({
       date,
-      title: 'È ora di un sorso 💧',
+      title: 'È ora di un bicchiere d’acqua 💧',
       body:
         behind > goal * 0.2
-          ? `Circa ${sipMl} ml. Sei indietro di ${fmt(behind)} ml sul tuo ritmo.`
-          : `Circa ${sipMl} ml. Ti mancano ${fmt(goal - total)} ml per oggi.`,
+          ? `Sei un po’ indietro: per rimetterti in pari servono ${g(behind)}.`
+          : `Te ne mancano ${g(goal - total)} per oggi.`,
     });
   }
   for (let i = 1; i <= days; i++) {
@@ -92,8 +95,8 @@ export function buildReminders(now: Date, s: Settings, goal: number, total: numb
     daySips(d, goal, s).forEach((date, j) =>
       list.push({
         date,
-        title: j === 0 ? 'Buongiorno 💧' : 'È ora di un sorso 💧',
-        body: j === 0 ? `Inizia con un bicchiere: circa ${sipMl} ml.` : `Circa ${sipMl} ml per restare in pari.`,
+        title: j === 0 ? 'Buongiorno 💧' : 'È ora di un bicchiere d’acqua 💧',
+        body: j === 0 ? 'Inizia la giornata con un bicchiere d’acqua.' : 'Un bicchiere adesso e resti in pari.',
       })
     );
   }

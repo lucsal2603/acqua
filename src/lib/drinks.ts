@@ -11,23 +11,52 @@ export type Beverage = {
   /** caffeina (mg) per la porzione di riferimento */
   caffeine: number;
   serving: number; // ml della porzione di riferimento
-  sizes: number[];
+  /** porzioni comprensibili: nessuno sa quanti ml beve, ma sa cos'è un bicchiere */
+  portions: Portion[];
   tint: string; // colore d'accento della bevanda
 };
+
+export type Portion = { key: string; label: string; ml: number; icon: IconName; phrase: string };
+
+const P = (key: string, label: string, ml: number, icon: IconName, phrase: string): Portion => ({ key, label, ml, icon, phrase });
 
 /**
  * Valori indicativi. Le bevande con caffeina idratano quasi come l'acqua se moderate,
  * per questo contano in parte; la caffeina va invece tenuta d'occhio.
  */
 export const BEVERAGES: Beverage[] = [
-  { key: 'acqua', label: 'Acqua', icon: 'glass', factor: 1, caffeine: 0, serving: 250, sizes: [150, 250, 500, 750], tint: '#0A95FF' },
-  { key: 'espresso', label: 'Espresso', icon: 'espresso', factor: 0.8, caffeine: 65, serving: 30, sizes: [30, 60], tint: '#6B4A3A' },
-  { key: 'lungo', label: 'Caffè lungo', icon: 'cup', factor: 0.8, caffeine: 80, serving: 150, sizes: [150, 250], tint: '#7A5440' },
-  { key: 'cappuccino', label: 'Cappuccino', icon: 'cappuccino', factor: 0.85, caffeine: 65, serving: 150, sizes: [150, 250], tint: '#B07A52' },
-  { key: 'te', label: 'Tè', icon: 'tea', factor: 0.9, caffeine: 40, serving: 250, sizes: [200, 250, 350], tint: '#C98A2B' },
-  { key: 'latte', label: 'Latte', icon: 'milk', factor: 0.9, caffeine: 0, serving: 250, sizes: [200, 250], tint: '#8AA4B8' },
-  { key: 'succo', label: 'Succo', icon: 'juice', factor: 0.85, caffeine: 0, serving: 200, sizes: [200, 330], tint: '#F08A24' },
-  { key: 'cola', label: 'Cola', icon: 'can', factor: 0.8, caffeine: 32, serving: 330, sizes: [330, 500], tint: '#B3262E' },
+  {
+    key: 'acqua', label: 'Acqua', icon: 'glass', factor: 1, caffeine: 0, serving: 250, tint: '#0A95FF',
+    portions: [P('sorso', 'Sorso', 50, 'drop', 'un sorso'), P('bicchiere', 'Bicchiere', 250, 'glass', 'un bicchiere'), P('bottiglietta', 'Bottiglietta', 500, 'bottle', 'una bottiglietta'), P('borraccia', 'Borraccia', 750, 'flask', 'una borraccia')],
+  },
+  {
+    key: 'espresso', label: 'Espresso', icon: 'espresso', factor: 0.8, caffeine: 65, serving: 30, tint: '#6B4A3A',
+    portions: [P('tazzina', 'Tazzina', 30, 'espresso', 'una tazzina'), P('doppio', 'Doppio', 60, 'espresso', 'un doppio')],
+  },
+  {
+    key: 'lungo', label: 'Caffè lungo', icon: 'cup', factor: 0.8, caffeine: 80, serving: 150, tint: '#7A5440',
+    portions: [P('tazza', 'Tazza', 150, 'cup', 'una tazza'), P('tazza-grande', 'Tazza grande', 250, 'cup', 'una tazza grande')],
+  },
+  {
+    key: 'cappuccino', label: 'Cappuccino', icon: 'cappuccino', factor: 0.85, caffeine: 65, serving: 150, tint: '#B07A52',
+    portions: [P('tazza', 'Tazza', 150, 'cappuccino', 'una tazza'), P('tazza-grande', 'Tazza grande', 250, 'cappuccino', 'una tazza grande')],
+  },
+  {
+    key: 'te', label: 'Tè', icon: 'tea', factor: 0.9, caffeine: 40, serving: 250, tint: '#C98A2B',
+    portions: [P('tazza', 'Tazza', 250, 'tea', 'una tazza'), P('tazza-grande', 'Tazza grande', 350, 'tea', 'una tazza grande')],
+  },
+  {
+    key: 'latte', label: 'Latte', icon: 'milk', factor: 0.9, caffeine: 0, serving: 250, tint: '#8AA4B8',
+    portions: [P('bicchiere', 'Bicchiere', 200, 'glass', 'un bicchiere'), P('tazza', 'Tazza', 250, 'cup', 'una tazza')],
+  },
+  {
+    key: 'succo', label: 'Succo', icon: 'juice', factor: 0.85, caffeine: 0, serving: 200, tint: '#F08A24',
+    portions: [P('bicchiere', 'Bicchiere', 200, 'juice', 'un bicchiere'), P('brick', 'Brick', 330, 'milk', 'un brick')],
+  },
+  {
+    key: 'cola', label: 'Cola', icon: 'can', factor: 0.8, caffeine: 32, serving: 330, tint: '#B3262E',
+    portions: [P('lattina', 'Lattina', 330, 'can', 'una lattina'), P('bottiglietta', 'Bottiglietta', 500, 'bottle', 'una bottiglietta')],
+  },
 ];
 
 export const bev = (k?: DrinkKind): Beverage => BEVERAGES.find((b) => b.key === (k ?? 'acqua')) ?? BEVERAGES[0];
@@ -40,6 +69,20 @@ export const caffeineOf = (ml: number, k?: DrinkKind) => {
   const b = bev(k);
   return b.caffeine ? Math.round((b.caffeine * ml) / b.serving) : 0;
 };
+
+/** Un bicchiere "tipo": l'unità che tutti capiscono. */
+export const GLASS_ML = 250;
+
+/** 1330 ml -> "5": bicchieri interi, la precisione la dà la percentuale */
+export function glasses(mlValue: number): string {
+  return String(Math.round(mlValue / GLASS_ML));
+}
+
+/** "un bicchiere d'acqua", "una tazzina di espresso" */
+export function portionPhrase(p: Portion, b: Beverage): string {
+  if (b.key === 'acqua') return `${p.phrase} d’acqua`;
+  return `${p.phrase} di ${b.label.toLowerCase()}`;
+}
 
 /** Limite giornaliero indicativo (EFSA): 400 mg per gli adulti, 200 mg in gravidanza o allattamento. */
 export const caffeineLimit = (needs: { gravidanza: boolean; allattamento: boolean }) =>

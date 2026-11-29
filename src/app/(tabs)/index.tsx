@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
 import { Backdrop } from '@/components/Backdrop';
 import { Celebration } from '@/components/Celebration';
-import { FloatLabel } from '@/components/Effects';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icons';
 import { Mascot } from '@/components/Mascot';
@@ -14,10 +13,9 @@ import { Toast } from '@/components/Toast';
 import { T } from '@/components/Typo';
 import { useClock } from '@/components/useClock';
 import { useCountUp } from '@/components/useCountUp';
-import { useRepeatPress } from '@/components/useRepeatPress';
 import { WeekStrip } from '@/components/WeekStrip';
-import { BEVERAGES, bev, caffeineOf, DrinkKind, hydration } from '@/lib/drinks';
-import { dayLong, hhmm, ml, monthName } from '@/lib/format';
+import { BEVERAGES, bev, caffeineOf, DrinkKind, GLASS_ML, glasses, hydration, portionPhrase } from '@/lib/drinks';
+import { dayLong, hhmm, monthName } from '@/lib/format';
 import type { Drink } from '@/lib/model';
 import { todaySips } from '@/lib/plan';
 import { useSipp } from '@/lib/store';
@@ -39,52 +37,44 @@ export default function Today() {
   const shown = useCountUp(total, 750, { startFrom: 0, firstDuration: 1300, firstDelay: 250 });
   const todayDate = new Date(today + 'T12:00:00');
 
-  // bevanda e quantità scelte
+  // bevanda e porzione scelte (niente ml: si sceglie il contenitore)
   const [kind, setKind] = useState<DrinkKind>('acqua');
-  const [amount, setAmount] = useState(250);
-  const amountRef = useRef(250);
-  const stepOf = (k: DrinkKind) => (k === 'espresso' ? 30 : 50);
-  const kindRef = useRef<DrinkKind>('acqua');
-  const setAmt = (v: number) => {
-    const st = stepOf(kindRef.current);
-    const n = Math.max(st, Math.min(1500, v));
-    amountRef.current = n;
-    setAmount(n);
-  };
+  const [portionKey, setPortionKey] = useState('bicchiere');
+  const b = bev(kind);
+  const portion = b.portions.find((p) => p.key === portionKey) ?? b.portions[0];
   const pick = (k: DrinkKind) => {
-    kindRef.current = k;
     setKind(k);
-    setAmt(bev(k).serving);
+    const nb = bev(k);
+    setPortionKey((nb.portions.find((p) => p.ml === nb.serving) ?? nb.portions[0]).key);
   };
-  const minus = useRepeatPress(() => setAmt(amountRef.current - stepOf(kindRef.current)));
-  const plus = useRepeatPress(() => setAmt(amountRef.current + stepOf(kindRef.current)));
 
   // effetti
   const [float, setFloat] = useState({ n: 0, text: '' });
   const [celebrate, setCelebrate] = useState(false);
-  const [undo, setUndo] = useState<Drink | null>(null);
+  const [undo, setUndo] = useState<(Drink & { phrase: string }) | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
 
   const add = () => {
     const before = total;
-    const gained = hydration(amount, kind);
-    const d = addDrink(amount, kind);
-    setFloat({ n: ++seq.current, text: `+${gained} ml` });
+    const gained = hydration(portion.ml, kind);
+    const d = addDrink(portion.ml, kind);
+    setFloat({ n: ++seq.current, text: '' });
     if (before < goal && before + gained >= goal) {
       setTimeout(() => setCelebrate(true), 700);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
-    setUndo(d);
+    setUndo({ ...d, phrase: portionPhrase(portion, b) });
     if (undoTimer.current) clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), 3800);
   };
 
   const title = reached ? 'Ben fatto!' : total === 0 ? 'Buongiorno!' : pct < 0.5 ? 'Continua così!' : 'Ci sei quasi!';
   const mascotSize = Math.min(W * 0.44, H * 0.24, 200);
+  const hour = now.getHours();
+  const night = hour >= settings.sleepHour || hour < settings.wakeHour;
+  const goalGlasses = Math.round(goal / GLASS_ML);
   const bottomSpace = insets.bottom + TAB_BAR_SPACE;
-  const b = bev(kind);
-  const [heroY, setHeroY] = useState(insets.top + 160);
 
   return (
     <View style={styles.root} onLayout={(e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -110,20 +100,23 @@ export default function Today() {
         </View>
 
         {/* mascotte e progresso, centrati nello spazio libero */}
-        <View style={styles.heroArea} onLayout={(e: LayoutChangeEvent) => setHeroY(e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2 - mascotSize * 0.7)}>
+        <View style={styles.heroArea}>
         <View style={styles.hero}>
-          <Mascot progress={pct} size={mascotSize} />
+          <Mascot progress={pct} size={mascotSize} bump={float.n} night={night} />
           <View style={styles.heroText}>
             <T style={styles.title}>{title}</T>
             <T style={styles.drunk}>Oggi hai bevuto</T>
             <View style={styles.amountRow}>
-              <T variant="number" size={30}>
-                {ml(shown)}
+              <T variant="number" size={34}>
+                {glasses(shown)}
               </T>
-              <T style={styles.goalText}> / {ml(goal)} ml</T>
+              <T style={styles.goalText}>
+                {' '}
+                su {goalGlasses} bicchieri
+              </T>
             </View>
-            {!reached && nextSip ? <T style={styles.next}>Prossimo sorso alle {hhmm(nextSip)}</T> : null}
-            {!reached && !nextSip && total > 0 ? <T style={styles.next}>Ti mancano {ml(left)} ml</T> : null}
+            {!reached && nextSip ? <T style={styles.next}>Prossimo bicchiere alle {hhmm(nextSip)}</T> : null}
+            {!reached && !nextSip && total > 0 ? <T style={styles.next}>Ne mancano {glasses(left)}</T> : null}
             {caffeine >= caffeineMax * 0.75 ? (
               <T style={[styles.next, { color: caffeine > caffeineMax ? C.danger : C.flame }]}>
                 Caffeina {caffeine} / {caffeineMax} mg
@@ -153,47 +146,42 @@ export default function Today() {
           })}
         </ScrollView>
 
-        <View style={styles.addRow}>
-          <Glass radius={999} style={styles.stepper}>
-            <PressableScale {...minus} haptic="none" scaleTo={0.85} accessibilityLabel="Meno">
-              <View style={styles.stepBtn}>
-                <Icon name="minus" size={20} color={C.dot} stroke={2.2} />
-              </View>
-            </PressableScale>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
-              <T variant="number" size={24}>
-                {amount}
-              </T>
-              <T style={styles.mlUnit}> ml</T>
-            </View>
-            <PressableScale {...plus} haptic="none" scaleTo={0.85} accessibilityLabel="Più">
-              <View style={[styles.stepBtn, { backgroundColor: C.white }]}>
-                <Icon name="plus" size={20} color={C.dot} stroke={2.2} />
-              </View>
-            </PressableScale>
-          </Glass>
-          <PressableScale outerStyle={{ flex: 1 }} onPress={add} haptic="medium" accessibilityLabel={`Aggiungi ${amount} millilitri di ${b.label}`}>
-            <View style={styles.addBtn}>
-              <T style={styles.addText}>Aggiungi</T>
-            </View>
-          </PressableScale>
+        <View style={styles.portions}>
+          {b.portions.map((p) => {
+            const on = p.key === portion.key;
+            return (
+              <PressableScale key={p.key} outerStyle={{ flex: 1 }} onPress={() => setPortionKey(p.key)} scaleTo={0.95} haptic="light" accessibilityLabel={p.label}>
+                <View style={[styles.portion, on && styles.portionOn]}>
+                  <Icon name={p.icon} size={22} color={on ? C.white : C.inkSoft} stroke={1.7} fill={p.icon === 'drop' && on ? C.white : undefined} />
+                  <T style={[styles.portionText, on && { color: C.white }]} numberOfLines={1}>
+                    {p.label}
+                  </T>
+                </View>
+              </PressableScale>
+            );
+          })}
         </View>
+        <PressableScale onPress={add} haptic="medium" accessibilityLabel={`Aggiungi ${portion.label}`}>
+          <View style={styles.addBtn}>
+            <Icon name="plus" size={20} color={C.white} stroke={2.4} />
+            <T style={styles.addText}>Aggiungi</T>
+          </View>
+        </PressableScale>
         {kind !== 'acqua' ? (
           <T style={styles.hint}>
-            Conta {Math.round(b.factor * 100)}% per l’obiettivo{caffeineOf(amount, kind) ? ` · caffeina ${caffeineOf(amount, kind)} mg` : ''}
+            Conta in parte per l’obiettivo{caffeineOf(portion.ml, kind) ? ` · caffeina ${caffeineOf(portion.ml, kind)} mg` : ''}
           </T>
         ) : null}
         </View>
       </View>
 
-      <FloatLabel trigger={float.n} text={float.text} x={20 + mascotSize * 0.25} y={heroY} color={C.dot} />
 
-      <Toast show={!!undo} bottom={bottomSpace + 200}>
+      <Toast show={!!undo}>
         <View style={[styles.toastIcon, undo?.kind ? { backgroundColor: bev(undo.kind).tint } : null]}>
           <Icon name={undo ? bev(undo.kind).icon : 'drop'} size={18} color={C.white} stroke={1.8} />
         </View>
         <T variant="headline" size={16}>
-          {undo ? `${undo.ml} ml di ${bev(undo.kind).label.toLowerCase()}` : ''}
+          {undo ? `+ ${undo.phrase}` : ''}
         </T>
         <Pressable
           onPress={() => {
@@ -230,11 +218,11 @@ const styles = StyleSheet.create({
   chipWrap: { alignItems: 'center', width: 66 },
   chip: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   chipLabel: { fontFamily: F.medium, fontSize: 11, color: C.muted, marginTop: 6 },
-  addRow: { flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'center' },
-  stepper: { flexDirection: 'row', alignItems: 'center', width: 196, height: 60, paddingHorizontal: 6, backgroundColor: 'rgba(10,149,255,0.10)' },
-  stepBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  mlUnit: { fontFamily: F.medium, fontSize: 15, color: C.inkSoft, marginBottom: 3 },
-  addBtn: { height: 60, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  portions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  portion: { height: 64, borderRadius: 18, backgroundColor: 'rgba(11,18,22,0.06)', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  portionOn: { backgroundColor: C.ink },
+  portionText: { fontFamily: F.semibold, fontSize: 12, color: C.ink },
+  addBtn: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 12 },
   addText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
   hint: { fontFamily: F.regular, fontSize: 12, color: C.muted, marginTop: 8, textAlign: 'center' },
   toastIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },

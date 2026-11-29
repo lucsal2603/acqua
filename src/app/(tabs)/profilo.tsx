@@ -61,6 +61,9 @@ export default function Profilo() {
                 ml al giorno
               </T>
             </View>
+            <T variant="body" size={15} style={{ marginTop: 2 }}>
+              Circa {Math.round(goal / 250)} bicchieri d’acqua
+            </T>
             <View style={styles.breakdown}>
               {manual ? (
                 <Line k="Impostato a mano" v={`${ml(goal)} ml`} />
@@ -118,7 +121,7 @@ export default function Profilo() {
           <Glass radius={26} style={styles.card}>
             <Row
               title="Promemoria"
-              hint={`Uno ogni ${formatInterval(plan.intervalMin)}, circa ${plan.sipMl} ml. Se bevi prima, il conto riparte da lì; a obiettivo raggiunto si fermano.`}
+              hint={`Un bicchiere ogni ${formatInterval(plan.intervalMin)}. Se bevi prima, il conto riparte da lì; a obiettivo raggiunto si fermano.`}
               first
             >
               <Toggle

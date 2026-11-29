@@ -9,11 +9,11 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4) · Prova nel browser: ht
 ## Funzionalità
 
 - **Obiettivo su misura**: 33 ml per kg di peso, più attività fisica (sedentario → intenso) ed esigenze individuali (clima caldo, gravidanza, allattamento). Si può anche impostare a mano.
-- **Registrazione rapida**: scegli la bevanda, regola la quantità con − e + (tenendo premuto accelera) e premi Aggiungi; "Annulla" immediato.
+- **Niente millilitri da indovinare**: scegli la bevanda e il contenitore (sorso, bicchiere, bottiglietta, borraccia; tazzina o doppio per l'espresso…) e premi Aggiungi. I progressi si contano in bicchieri; "Annulla" immediato.
 - **Altre bevande**: acqua, espresso, caffè lungo, cappuccino, tè, latte, succo e cola. Ognuna conta in parte per l'obiettivo (es. caffè 80%).
 - **Caffeina**: contatore giornaliero con limite indicativo EFSA (400 mg, 200 mg in gravidanza o allattamento) e avviso quando ci si avvicina.
 - **Acqua viva**: la schermata si riempie con onde in parallasse; a ogni sorso il livello sale con un leggero rimbalzo, salgono le bolle e il testo diventa bianco quando l'acqua lo sommerge.
-- **Mascotte**: una goccia di vetro che si riempie con i progressi del giorno, sbatte le palpebre e cambia espressione (sonnolenta, sorridente, felice).
+- **Mascotte animata**: una goccia di vetro che si riempie con i progressi del giorno. Respira, galleggia, sbatte le palpebre, si guarda intorno, ride quando la tocchi, saltella quando bevi e dorme di notte o se non la usi (le "z" salgono, al tocco si sveglia). Tutto animato con Reanimated sul thread grafico.
 - **Schermata Oggi**: settimana con un cerchio per giorno, mascotte, quanto hai bevuto e il prossimo sorso; sotto si sceglie la bevanda e la quantità e si preme Aggiungi.
 - **Festa** a obiettivo raggiunto, con la mascotte felice.
 - **Promemoria a intervalli giusti**: l'obiettivo viene diviso in sorsi da circa 250 ml distribuiti tra sveglia e buonanotte (es. 2.550 ml → uno ogni 1 h 30 min). Il conto riparte dall'ultimo bicchiere e a obiettivo raggiunto si fermano. Sulla versione web arrivano solo con la pagina aperta.

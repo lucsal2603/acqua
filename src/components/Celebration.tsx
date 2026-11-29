@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { ml } from '@/lib/format';
+import { GLASS_ML, glasses } from '@/lib/drinks';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 import { Burst, BurstData, makeBurst } from './Effects';
@@ -32,7 +32,7 @@ export function Celebration({ total, goal, onClose, bottom }: { total: number; g
       <LinearGradient colors={['#E6F3FF', C.paper, '#D6ECFF']} style={StyleSheet.absoluteFill} />
       <View style={[styles.center, { paddingTop: height * 0.12 }]}>
         <Animated.View style={mascot}>
-          <Mascot progress={1} size={size} showPercent={false} id="cel" />
+          <Mascot progress={1} size={size} showPercent={false} id="cel" interactive={false} idleSleepMs={0} />
         </Animated.View>
         <Burst data={burst} x={width / 2 - 24} y={size * 0.55} />
         <Animated.View style={[{ alignItems: 'center', marginTop: 40 }, text]}>
@@ -40,10 +40,10 @@ export function Celebration({ total, goal, onClose, bottom }: { total: number; g
           <T style={styles.sub}>Obiettivo di oggi raggiunto</T>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 22 }}>
             <T variant="number" size={32}>
-              {ml(total)}
+              {glasses(total)}
             </T>
             <T variant="body" size={18} color={C.inkSoft} style={{ marginLeft: 6, marginBottom: 4 }}>
-              ml / {ml(goal)} ml
+              su {Math.round(goal / GLASS_ML)} bicchieri
             </T>
           </View>
         </Animated.View>
