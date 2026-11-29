@@ -16,7 +16,7 @@ import { Water } from '@/components/Water';
 import { WaterText } from '@/components/WaterText';
 import { useClock } from '@/components/useClock';
 import { QUICK } from '@/lib/drinkIcon';
-import { dateLabel, hhmm, ml } from '@/lib/format';
+import { dayLong, hhmm, ml, monthName } from '@/lib/format';
 import { dur, ease } from '@/lib/motion';
 import { expectedBy, sipPlan, todaySips } from '@/lib/plan';
 import { useSipp } from '@/lib/store';
@@ -68,6 +68,7 @@ export default function Today() {
   const ahead = total >= expected;
   const left = Math.max(goal - total, 0);
   const reached = total >= goal;
+  const todayDate = new Date(today + 'T12:00:00');
   const lastT = todayDrinks.length ? todayDrinks[todayDrinks.length - 1].t : null;
   const nextSip = todaySips(now, lastT, total, goal, settings)[0];
   const plan = sipPlan(goal, settings);
@@ -177,9 +178,12 @@ export default function Today() {
 
       {/* Intestazione */}
       <View style={[styles.header, { top: insets.top + 14 }]}>
-        <T variant="label" color={C.inkSoft}>
-          {dateLabel(new Date(today + 'T12:00:00'))}
-        </T>
+        <Glass radius={999} style={styles.dateChip}>
+          <T style={styles.dateDay}>{dayLong(todayDate)}</T>
+          <T style={styles.dateRest}>
+            {todayDate.getDate()} {monthName(todayDate.getMonth())}
+          </T>
+        </Glass>
         <Glass radius={999} style={styles.streak}>
           <Icon name="flame" size={17} color={C.flame} fill={stats.streak > 0 ? C.flame : undefined} stroke={1.6} />
           <T variant="number" size={16}>
@@ -248,6 +252,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.paper, overflow: 'hidden' },
   header: { position: 'absolute', left: 24, right: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },
+  dateChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 38 },
+  dateDay: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  dateRest: { fontFamily: F.regular, fontSize: 15, color: C.inkSoft },
   hero: { position: 'absolute', left: 24, right: 24 },
   numberRow: { flexDirection: 'row', alignItems: 'flex-end' },
   display: { fontFamily: F.heavy, includeFontPadding: false },
