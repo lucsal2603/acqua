@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { ReactNode, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
+import { GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Beverage, Portion } from '@/lib/drinks';
 import { dur, ease } from '@/lib/motion';
@@ -91,6 +92,27 @@ export function PartialSheet({
     thumb.value = withTiming(i / 3, { duration: dur.base, easing: ease.soft });
   }, [i, thumb]);
   const [trackW, setTrackW] = useState(0);
+  // cursore vero: si trascina o si tocca in un punto qualsiasi, e scatta sulla tacca più vicina
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const left = useRef(0);
+  const width = useRef(0);
+  const current = useRef(i);
+  const choose = (k: number) => {
+    if (k === current.current) return;
+    current.current = k;
+    setI(k);
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+  };
+  const fromX = (pageX: number) => {
+    const usable = Math.max(width.current - 28, 1);
+    const f = Math.min(Math.max((pageX - left.current - 14) / usable, 0), 1);
+    choose(Math.round(f * 3));
+  };
+  const measure = () => area.current?.measureInWindow((x: number, _y: number, w: number) => {
+    left.current = x;
+    width.current = w;
+  });
+
   const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: thumb.value * Math.max(trackW - 28, 0) }] }));
   const fillStyle = useAnimatedStyle(() => ({ width: thumb.value * Math.max(trackW - 28, 0) + 14 }));
   const name = portion.label.toLowerCase();
@@ -115,14 +137,29 @@ export function PartialSheet({
         </T>
       </View>
       {/* cursore a quattro tacche */}
-      <View style={{ marginTop: 18 }} onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
+      <View
+        ref={area}
+        style={{ marginTop: 18 }}
+        onLayout={(e) => {
+          setTrackW(e.nativeEvent.layout.width);
+          measure();
+        }}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e: GestureResponderEvent) => {
+          measure();
+          fromX(e.nativeEvent.pageX);
+        }}
+        onResponderMove={(e: GestureResponderEvent) => fromX(e.nativeEvent.pageX)}
+      >
         <View style={styles.track}>
           <Animated.View style={[styles.trackFill, { backgroundColor: tint }, fillStyle]} />
         </View>
         <Animated.View style={[styles.thumb, { borderColor: tint }, thumbStyle]} pointerEvents="none" />
         <View style={styles.stops}>
           {STOPS.map((s, k) => (
-            <Pressable key={s.label} style={styles.stop} onPress={() => setI(k)} accessibilityLabel={s.label}>
+            <Pressable key={s.label} style={styles.stop} onPress={() => choose(k)} accessibilityLabel={s.label}>
               <T style={[styles.stopText, k === i && { color: C.ink, fontFamily: F.semibold }]}>{s.label}</T>
             </Pressable>
           ))}
@@ -226,6 +263,7 @@ const styles = StyleSheet.create({
   vesselWater: { width: '100%' },
   vesselShine: { position: 'absolute', left: 10, top: 14, bottom: 14, width: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' },
   track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(11,18,22,0.08)', marginHorizontal: 14, marginTop: 10, overflow: 'hidden' },
+  // l'area del cursore è alta per essere facile da prendere col dito
   trackFill: { height: 8, borderRadius: 4, marginLeft: -14 },
   thumb: { position: 'absolute', top: 0, left: 0, width: 28, height: 28, borderRadius: 14, backgroundColor: C.white, borderWidth: 3, boxShadow: '0 2px 8px rgba(11,18,22,0.18)' },
   stops: { flexDirection: 'row', marginTop: 12 },
