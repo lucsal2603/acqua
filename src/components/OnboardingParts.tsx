@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Svg, { ClipPath, Defs, G, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { bezier } from '@/lib/bezier';
+import { Icon } from './Icons';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -34,31 +35,52 @@ const DROP_DELAY = 560; // quando inizia a cadere
 const FALL = 440; // durata della caduta (accelerata)
 const IMPACT = DROP_DELAY + FALL;
 
-/** Micro-goccia che schizza in alto e ricade con una traiettoria ad arco. */
-function Splash({ size, vx, vy, delay, base }: { size: number; vx: number; vy: number; delay: number; base: number }) {
+/**
+ * Gocciolina della "corona": vola ad arco, si allunga nella direzione del moto
+ * (più è veloce più è affusolata) e torna tonda in cima, quando rallenta.
+ */
+function Splash({ size, vx, vy, delay, base, life }: { size: number; vx: number; vy: number; delay: number; base: number; life: number }) {
   const t = useSharedValue(0);
   useEffect(() => {
-    t.value = withDelay(IMPACT + delay, withTiming(1, { duration: 620, easing: Easing.linear }));
-  }, [delay, t]);
+    t.value = withDelay(IMPACT + delay, withTiming(1, { duration: life, easing: Easing.linear }));
+  }, [delay, life, t]);
   const a = useAnimatedStyle(() => {
     const k = t.value;
+    const h = vy * 0.5; // altezza dell'arco: sale e ricade sulla linea di base
+    const dx = vx;
+    const dy = -4 * h * (1 - 2 * k); // derivata della parabola
+    const speed = Math.sqrt(dx * dx + dy * dy);
+    const stretch = 1 + Math.min(speed / (h * 4), 1) * 1.2;
     return {
-      opacity: k === 0 ? 0 : interpolate(k, [0, 0.08, 0.7, 1], [0, 1, 0.9, 0]),
+      opacity: k === 0 ? 0 : interpolate(k, [0, 0.05, 0.85, 1], [0, 1, 1, 0]),
       transform: [
         { translateX: vx * k },
-        // parabola dalla base del punto: sale e ricade
-        { translateY: base - vy * k + vy * 1.55 * k * k },
-        { scale: interpolate(k, [0, 0.2, 1], [0.6, 1, 0.5]) },
+        { translateY: base - 4 * h * k * (1 - k) },
+        { rotate: `${Math.atan2(dy, dx)}rad` },
+        { scaleX: stretch * interpolate(k, [0, 1], [1, 0.75]) },
+        { scaleY: interpolate(k, [0, 0.3, 0.9, 1], [0.8, 1, 0.85, 0.4]) },
       ],
     };
   });
   return <Animated.View style={[{ position: 'absolute', width: size, height: size, borderRadius: size, backgroundColor: C.dot }, a]} />;
 }
 
+/** Velo d'acqua che si spande alla base nell'istante dell'impatto. */
+function Skirt({ dot, base }: { dot: number; base: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withDelay(IMPACT, withTiming(1, { duration: 520, easing: ease.out }));
+  }, [t]);
+  const a = useAnimatedStyle(() => ({
+    opacity: t.value === 0 ? 0 : interpolate(t.value, [0, 0.1, 1], [0, 0.45, 0]),
+    transform: [{ translateY: base + dot * 0.42 }, { scaleX: 0.6 + t.value * 2.6 }, { scaleY: 1 - t.value * 0.6 }],
+  }));
+  return <Animated.View style={[{ position: 'absolute', width: dot * 1.2, height: dot * 0.2, borderRadius: dot, backgroundColor: C.dot }, a]} />;
+}
+
 export function Wordmark({ size = 104 }: { size?: number }) {
   const fall = useSharedValue(0); // 0 in alto, 1 a terra
   const squash = useSharedValue(0); // deformazione all'impatto
-  const halo = useSharedValue(0);
   const dot = size * 0.19;
 
   useEffect(() => {
@@ -68,8 +90,7 @@ export function Wordmark({ size = 104 }: { size?: number }) {
       IMPACT,
       withSequence(withTiming(1, { duration: 70, easing: Easing.out(Easing.quad) }), withSpring(0, { duration: 650, dampingRatio: 0.32 }))
     );
-    halo.value = withDelay(IMPACT, withTiming(1, { duration: 1100, easing: ease.out }));
-  }, [fall, squash, halo]);
+  }, [fall, squash]);
 
   const dotStyle = useAnimatedStyle(() => {
     const f = fall.value;
@@ -84,16 +105,15 @@ export function Wordmark({ size = 104 }: { size?: number }) {
       ],
     };
   });
-  const haloStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(halo.value, [0, 0.05, 1], [0, 0.16, 0]),
-    transform: [{ scale: 0.9 + halo.value * 1.5 }],
-  }));
-
+  // ventaglio asimmetrico: le gocce laterali volano più basse e più lontano
   const splashes = [
-    { vx: -dot * 1.5, vy: dot * 2.6, size: dot * 0.24, delay: 0 },
-    { vx: -dot * 0.6, vy: dot * 3.4, size: dot * 0.18, delay: 20 },
-    { vx: dot * 0.7, vy: dot * 3.1, size: dot * 0.2, delay: 10 },
-    { vx: dot * 1.6, vy: dot * 2.3, size: dot * 0.16, delay: 30 },
+    { vx: -dot * 2.4, vy: dot * 1.6, size: dot * 0.18, delay: 0, life: 520 },
+    { vx: -dot * 1.6, vy: dot * 2.7, size: dot * 0.25, delay: 10, life: 640 },
+    { vx: -dot * 0.7, vy: dot * 3.6, size: dot * 0.16, delay: 25, life: 720 },
+    { vx: dot * 0.2, vy: dot * 4.2, size: dot * 0.12, delay: 40, life: 780 },
+    { vx: dot * 1.0, vy: dot * 3.2, size: dot * 0.21, delay: 15, life: 690 },
+    { vx: dot * 1.8, vy: dot * 2.3, size: dot * 0.16, delay: 5, life: 600 },
+    { vx: dot * 2.5, vy: dot * 1.4, size: dot * 0.13, delay: 30, life: 500 },
   ];
 
   return (
@@ -103,9 +123,9 @@ export function Wordmark({ size = 104 }: { size?: number }) {
       ))}
       <View style={{ width: dot * 1.9, height: size * 1.05, alignItems: 'center' }}>
         <View style={{ position: 'absolute', bottom: size * 0.255, width: dot, height: dot, alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View style={[{ position: 'absolute', width: dot, height: dot, borderRadius: dot, backgroundColor: C.dot }, haloStyle]} />
+          <Skirt dot={dot} base={0} />
           {splashes.map((sp, i) => (
-            <Splash key={i} {...sp} base={dot * 0.42} />
+            <Splash key={i} {...sp} base={dot * 0.38} />
           ))}
           <Animated.View style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: C.dot, transformOrigin: 'bottom' }, dotStyle]} />
         </View>
@@ -114,21 +134,23 @@ export function Wordmark({ size = 104 }: { size?: number }) {
   );
 }
 
-/* ---------------- Calcolo: l'acqua riempie lo schermo, il punto respira ---------------- */
+/* ---------------- Calcolo: l'acqua riempie lo schermo, una goccia galleggia ---------------- */
 
 const CALC_MS = 2300;
 
 /**
  * Nessuna percentuale o lista: mentre l'acqua sale fino a riempire lo schermo,
- * al centro resta solo il punto del marchio che respira e una riga discreta.
- * Testo e punto diventano bianchi quando l'acqua li raggiunge.
+ * al centro resta solo una goccia che galleggia e una riga di testo.
+ * Diventano bianche quando l'acqua le raggiunge.
  */
 export function Calculating({ surface, centerY }: { surface: SharedValue<number>; centerY: number }) {
-  const breath = useSharedValue(0);
+  const float = useSharedValue(0);
+  const ripple = useSharedValue(0);
   const wet = useSharedValue(0);
   useEffect(() => {
-    breath.value = withRepeat(withTiming(1, { duration: 900, easing: ease.inOut }), -1, true);
-  }, [breath]);
+    float.value = withRepeat(withTiming(1, { duration: 1100, easing: ease.inOut }), -1, true);
+    ripple.value = withRepeat(withTiming(1, { duration: 2200, easing: ease.out }), -1, false);
+  }, [float, ripple]);
   useAnimatedReaction(
     () => surface.value < centerY,
     (isWet, was) => {
@@ -136,23 +158,29 @@ export function Calculating({ surface, centerY }: { surface: SharedValue<number>
     },
     [centerY]
   );
-  const dotStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(wet.value, [0, 1], [C.dot, C.white]),
-    transform: [{ scale: 1 + breath.value * 0.35 }],
+  const dropStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -4 + float.value * 8 }, { rotate: `${-4 + float.value * 8}deg` }] }));
+  const blue = useAnimatedStyle(() => ({ opacity: 1 - wet.value }));
+  const white = useAnimatedStyle(() => ({ opacity: wet.value }));
+  const rippleStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(wet.value, [0, 1], ['rgba(10,149,255,0.5)', 'rgba(255,255,255,0.7)']),
+    opacity: interpolate(ripple.value, [0, 0.15, 1], [0, 1, 0]),
+    transform: [{ scaleX: 0.4 + ripple.value * 1.4 }, { scaleY: 0.4 + ripple.value * 0.6 }],
   }));
-  const ringStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(wet.value, [0, 1], ['rgba(10,149,255,0.35)', 'rgba(255,255,255,0.6)']),
-    opacity: 1 - breath.value,
-    transform: [{ scale: 1 + breath.value * 1.6 }],
-  }));
-  const textStyle = useAnimatedStyle(() => ({ color: interpolateColor(wet.value, [0, 1], [C.inkSoft, 'rgba(255,255,255,0.9)']) }));
+  const textStyle = useAnimatedStyle(() => ({ color: interpolateColor(wet.value, [0, 1], [C.ink, C.white]) }));
   return (
     <View style={{ alignItems: 'center' }}>
-      <View style={{ width: 60, height: 60, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={[styles.ring, ringStyle]} />
-        <Animated.View style={[styles.calcDot, dotStyle]} />
+      <View style={{ width: 70, height: 64, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <Animated.View style={[styles.ripple, rippleStyle]} />
+        <Animated.View style={[{ position: 'absolute', top: 0 }, dropStyle]}>
+          <Animated.View style={blue}>
+            <Icon name="drop" size={44} color={C.dot} fill={C.dot} stroke={1.2} />
+          </Animated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, white]}>
+            <Icon name="drop" size={44} color={C.white} fill={C.white} stroke={1.2} />
+          </Animated.View>
+        </Animated.View>
       </View>
-      <Animated.Text style={[styles.calcText, textStyle]}>CALCOLO DEL TUO OBIETTIVO</Animated.Text>
+      <Animated.Text style={[styles.calcText, textStyle]}>Calcolo del tuo obiettivo</Animated.Text>
     </View>
   );
 }
@@ -242,9 +270,8 @@ export function Bottles({ goal }: { goal: number }) {
 }
 
 const styles = StyleSheet.create({
-  calcDot: { width: 16, height: 16, borderRadius: 8 },
-  ring: { position: 'absolute', width: 16, height: 16, borderRadius: 8, borderWidth: 1.5 },
-  calcText: { fontFamily: F.mono, fontSize: 11, letterSpacing: 1.4, marginTop: 14 },
+  ripple: { width: 46, height: 12, borderRadius: 23, borderWidth: 1.5 },
+  calcText: { fontFamily: F.semibold, fontSize: 19, letterSpacing: -0.3, marginTop: 16 },
   mark: { fontFamily: F.heavy, color: C.ink, includeFontPadding: false },
 });
 
