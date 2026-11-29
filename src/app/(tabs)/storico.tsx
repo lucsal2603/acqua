@@ -1,0 +1,445 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_SPACE } from '@/components/AppTabs';
+import { Backdrop } from '@/components/Backdrop';
+import { Segmented } from '@/components/Controls';
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icons';
+import { PressableScale } from '@/components/PressableScale';
+import { Reveal } from '@/components/Reveal';
+import { Toast } from '@/components/Toast';
+import { T } from '@/components/Typo';
+import { addDays, dayKey, fromKey, startOfWeek } from '@/lib/dates';
+import { iconFor } from '@/lib/drinkIcon';
+import { dayLong, hhmm, liters, ml, monthName } from '@/lib/format';
+import type { Drink, Log } from '@/lib/model';
+import { sumDay } from '@/lib/model';
+import { dur, ease, stagger } from '@/lib/motion';
+import { useSipp } from '@/lib/store';
+import { C, F } from '@/lib/theme';
+
+type Mode = 'giorno' | 'settimana' | 'mese';
+const MODES: { key: Mode; label: string }[] = [
+  { key: 'giorno', label: 'Giorno' },
+  { key: 'settimana', label: 'Settimana' },
+  { key: 'mese', label: 'Mese' },
+];
+const WD = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+
+export default function Storico() {
+  const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<Mode>('settimana');
+  return (
+    <View style={styles.root}>
+      <Backdrop />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: insets.bottom + TAB_BAR_SPACE + 40 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.pad}>
+          <Reveal>
+            <T variant="title" dot>
+              Storico
+            </T>
+          </Reveal>
+          <Reveal delay={stagger} style={{ marginTop: 18 }}>
+            <Segmented options={MODES} value={mode} onChange={setMode} />
+          </Reveal>
+        </View>
+        <View key={mode} style={{ marginTop: 22 }}>
+          {mode === 'giorno' ? <DayView /> : mode === 'settimana' ? <WeekView /> : <MonthView />}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function Nav({ label, sub, onPrev, onNext, canNext }: { label: string; sub?: string; onPrev: () => void; onNext: () => void; canNext: boolean }) {
+  return (
+    <View style={styles.nav}>
+      <PressableScale onPress={onPrev} scaleTo={0.88}>
+        <Glass radius={999} interactive style={styles.navBtn}>
+          <Icon name="chevronLeft" size={20} />
+        </Glass>
+      </PressableScale>
+      <View style={{ alignItems: 'center' }}>
+        <T variant="headline" size={18}>
+          {label}
+        </T>
+        {sub ? <T variant="label">{sub}</T> : null}
+      </View>
+      <PressableScale onPress={canNext ? onNext : undefined} scaleTo={0.88} haptic={canNext ? 'light' : 'none'}>
+        <Glass radius={999} interactive style={[styles.navBtn, !canNext && { opacity: 0.35 }]}>
+          <Icon name="chevronRight" size={20} />
+        </Glass>
+      </PressableScale>
+    </View>
+  );
+}
+
+function Stat({ value, label, delay }: { value: string; label: string; delay: number }) {
+  return (
+    <Reveal delay={delay} style={{ flex: 1 }}>
+      <Glass radius={22} style={styles.stat}>
+        <T variant="number" size={26}>
+          {value}
+        </T>
+        <T variant="label" style={{ marginTop: 4 }}>
+          {label}
+        </T>
+      </Glass>
+    </Reveal>
+  );
+}
+
+/* ----------------------------- GIORNO ----------------------------- */
+
+function DayView() {
+  const { log, today, settings, removeDrink, restoreDrink } = useSipp();
+  const [key, setKey] = useState(today);
+  const [removed, setRemoved] = useState<{ day: string; d: Drink } | null>(null);
+  const insets = useSafeAreaInsets();
+  const day = log[key];
+  const drinks = day?.drinks ?? [];
+  const total = sumDay(day);
+  const goal = day?.goal ?? 0;
+  const date = fromKey(key);
+  const isToday = key === today;
+
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 4000);
+    return () => clearTimeout(t);
+  }, [removed]);
+
+  // ml per ora, da sveglia a sonno
+  const hours = Array.from({ length: settings.sleepHour - settings.wakeHour + 1 }, (_, i) => settings.wakeHour + i);
+  const perHour = hours.map((h) => drinks.filter((d) => new Date(d.t).getHours() === h).reduce((s, d) => s + d.ml, 0));
+  const maxH = Math.max(500, ...perHour);
+
+  return (
+    <View>
+      <View style={styles.pad}>
+        <Reveal delay={stagger * 2}>
+          <Nav
+            label={isToday ? 'Oggi' : dayLong(date)}
+            sub={`${date.getDate()} ${monthName(date.getMonth())}`}
+            onPrev={() => setKey(dayKey(addDays(date, -1)))}
+            onNext={() => setKey(dayKey(addDays(date, 1)))}
+            canNext={!isToday}
+          />
+        </Reveal>
+
+        <Reveal delay={stagger * 3} style={{ marginTop: 26 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+            <T variant="display" size={72}>
+              {ml(total)}
+            </T>
+            <T variant="headline" size={20} style={{ marginLeft: 4, marginBottom: 12 }}>
+              ml
+            </T>
+          </View>
+          <T variant="label">{goal ? `di ${ml(goal)} ml · ${Math.round((total / goal) * 100)}%` : 'nessun dato'}</T>
+        </Reveal>
+
+        <Reveal delay={stagger * 4} style={{ marginTop: 22 }}>
+          <Glass radius={24} style={{ padding: 18 }}>
+            <View style={styles.hourChart}>
+              {perHour.map((v, i) => (
+                <View key={i} style={styles.hourCol}>
+                  <Bar value={v / maxH} height={96} width={8} delay={i * 22} />
+                </View>
+              ))}
+            </View>
+            <View style={styles.hourAxis}>
+              {hours.map((h, i) => (
+                <T key={h} variant="label" size={9} style={styles.hourLabel}>
+                  {i % 3 === 0 ? String(h).padStart(2, '0') : ''}
+                </T>
+              ))}
+            </View>
+          </Glass>
+        </Reveal>
+
+        <Reveal delay={stagger * 5} style={{ marginTop: 26, marginBottom: 10 }}>
+          <T variant="label">Registro · {drinks.length} sorsi</T>
+        </Reveal>
+        {drinks.length === 0 ? (
+          <Reveal delay={stagger * 6}>
+            <T variant="body">Nessun sorso registrato in questo giorno.</T>
+          </Reveal>
+        ) : (
+          <Reveal delay={stagger * 6}>
+            <Glass radius={24} style={{ paddingHorizontal: 18 }}>
+              {[...drinks].reverse().map((d, i) => (
+                <View key={d.t} style={[styles.entry, i > 0 && styles.entryBorder]}>
+                  <View style={styles.entryIcon}>
+                    <Icon name={iconFor(d.ml)} size={20} color={C.azureDeep} stroke={1.7} />
+                  </View>
+                  <T variant="headline" size={17} style={{ flex: 1 }}>
+                    {ml(d.ml)} ml
+                  </T>
+                  <T variant="label" size={12} style={{ marginRight: 14 }}>
+                    {hhmm(d.t)}
+                  </T>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => {
+                      removeDrink(key, d.t);
+                      setRemoved({ day: key, d });
+                    }}
+                    accessibilityLabel="Elimina"
+                  >
+                    <Icon name="close" size={18} color={C.muted} />
+                  </Pressable>
+                </View>
+              ))}
+            </Glass>
+          </Reveal>
+        )}
+      </View>
+      <Toast show={!!removed} bottom={insets.bottom + TAB_BAR_SPACE + 12}>
+        <T variant="headline" size={16} style={{ marginLeft: 6 }}>
+          {removed ? `${removed.d.ml} ml eliminati` : ''}
+        </T>
+        <Pressable
+          style={styles.undoBtn}
+          onPress={() => {
+            if (removed) restoreDrink(removed.day, removed.d);
+            setRemoved(null);
+          }}
+        >
+          <T style={styles.undoText}>Annulla</T>
+        </Pressable>
+      </Toast>
+    </View>
+  );
+}
+
+/** Barra verticale arrotondata che si riempie dal basso. */
+function Bar({ value, height, width, delay }: { value: number; height: number; width: number; delay: number }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withDelay(delay, withTiming(Math.min(value, 1), { duration: dur.reveal + 200, easing: ease.out }));
+  }, [value, delay, p]);
+  const a = useAnimatedStyle(() => ({ height: Math.max(p.value * height, value > 0 ? width : 0) }));
+  return (
+    <View style={{ height, width, borderRadius: width, backgroundColor: 'rgba(11,18,22,0.05)', justifyContent: 'flex-end', overflow: 'hidden' }}>
+      <Animated.View style={[{ width, borderRadius: width, backgroundColor: C.dot }, a]} />
+    </View>
+  );
+}
+
+/* ---------------------------- SETTIMANA ---------------------------- */
+
+function Tube({ total, goal, isToday, future, label, delay }: { total: number; goal: number; isToday: boolean; future: boolean; label: string; delay: number }) {
+  const H = 190;
+  const pct = goal > 0 ? total / goal : 0;
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withDelay(delay, withTiming(Math.min(pct, 1.15), { duration: 900, easing: ease.out }));
+  }, [pct, delay, p]);
+  const fill = useAnimatedStyle(() => ({ height: (p.value / 1.15) * H }));
+  const reached = pct >= 1;
+  return (
+    <View style={{ alignItems: 'center', flex: 1 }}>
+      <View style={{ height: 18, justifyContent: 'center' }}>
+        {reached ? (
+          <View style={styles.check}>
+            <Icon name="check" size={10} color={C.white} stroke={2.6} />
+          </View>
+        ) : null}
+      </View>
+      <View style={[styles.tube, { height: H }, future && { opacity: 0.4 }]}>
+        <Animated.View style={[styles.tubeFill, fill]}>
+          <LinearGradient colors={[C.waterTop, C.waterMid, C.waterDeep]} style={StyleSheet.absoluteFill} />
+          <View style={styles.tubeShine} />
+        </Animated.View>
+        <View style={[styles.tubeGoal, { bottom: H / 1.15 }]} />
+      </View>
+      <T variant="label" size={11} color={isToday ? C.ink : C.muted} style={{ marginTop: 10, fontFamily: isToday ? F.mono : F.monoRegular }}>
+        {label}
+      </T>
+      {isToday ? <View style={styles.todayDot} /> : <View style={{ height: 5, marginTop: 4 }} />}
+    </View>
+  );
+}
+
+function WeekView() {
+  const { log, today } = useSipp();
+  const [anchor, setAnchor] = useState(startOfWeek(fromKey(today)));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
+  const keys = days.map(dayKey);
+  const totals = keys.map((k) => sumDay(log[k]));
+  const goals = keys.map((k) => log[k]?.goal ?? 0);
+  const past = keys.filter((k) => k <= today);
+  const avg = past.length ? totals.slice(0, past.length).reduce((a, b) => a + b, 0) / past.length : 0;
+  const reached = keys.filter((k, i) => goals[i] && totals[i] >= goals[i]).length;
+  const best = Math.max(...totals);
+  const sum = totals.reduce((a, b) => a + b, 0);
+  const end = days[6];
+  const isCurrent = keys.includes(today);
+  const refGoal = Math.max(...goals, 1);
+
+  return (
+    <View style={styles.pad}>
+      <Reveal delay={stagger * 2}>
+        <Nav
+          label={isCurrent ? 'Questa settimana' : `${days[0].getDate()}–${end.getDate()} ${monthName(end.getMonth())}`}
+          sub={isCurrent ? `${days[0].getDate()}–${end.getDate()} ${monthName(end.getMonth())}` : undefined}
+          onPrev={() => setAnchor(addDays(anchor, -7))}
+          onNext={() => setAnchor(addDays(anchor, 7))}
+          canNext={!isCurrent}
+        />
+      </Reveal>
+      <Reveal delay={stagger * 3} style={{ marginTop: 22 }}>
+        <Glass radius={28} style={{ paddingVertical: 18, paddingHorizontal: 10 }}>
+          <View style={{ flexDirection: 'row' }}>
+            {days.map((d, i) => (
+              <Tube
+                key={keys[i]}
+                total={totals[i]}
+                goal={goals[i] || refGoal}
+                isToday={keys[i] === today}
+                future={keys[i] > today}
+                label={WD[i]}
+                delay={i * 60}
+              />
+            ))}
+          </View>
+        </Glass>
+      </Reveal>
+      <View style={styles.statRow}>
+        <Stat value={liters(avg, 2)} label="Media al giorno" delay={stagger * 5} />
+        <Stat value={`${reached}/7`} label="Obiettivi" delay={stagger * 6} />
+      </View>
+      <View style={styles.statRow}>
+        <Stat value={liters(sum)} label="Totale" delay={stagger * 7} />
+        <Stat value={liters(best, 2)} label="Giorno migliore" delay={stagger * 8} />
+      </View>
+    </View>
+  );
+}
+
+/* ------------------------------ MESE ------------------------------ */
+
+function DayCell({ k, log, today, size, delay }: { k: string | null; log: Log; today: string; size: number; delay: number }) {
+  const p = useSharedValue(0);
+  const total = k ? sumDay(log[k]) : 0;
+  const goal = k ? log[k]?.goal ?? 0 : 0;
+  const pct = goal ? Math.min(total / goal, 1) : 0;
+  useEffect(() => {
+    p.value = withDelay(delay, withTiming(pct, { duration: 800, easing: ease.out }));
+  }, [pct, delay, p]);
+  const a = useAnimatedStyle(() => ({ height: p.value * size }));
+  if (!k) return <View style={{ width: size, height: size }} />;
+  const future = k > today;
+  const reached = pct >= 1;
+  return (
+    <View
+      style={[
+        styles.cell,
+        { width: size, height: size, borderRadius: size / 2 },
+        k === today && { borderWidth: 1.5, borderColor: C.ink },
+        future && { opacity: 0.35 },
+      ]}
+    >
+      <Animated.View style={[styles.cellFill, a]}>
+        <LinearGradient colors={[C.waterTop, C.waterMid]} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <T style={[styles.cellText, { color: reached ? C.white : C.ink }]}>{Number(k.slice(8))}</T>
+    </View>
+  );
+}
+
+function MonthView() {
+  const { log, today, stats } = useSipp();
+  const { width } = useWindowDimensions();
+  const t = fromKey(today);
+  const [ym, setYm] = useState({ y: t.getFullYear(), m: t.getMonth() });
+  const first = new Date(ym.y, ym.m, 1);
+  const daysIn = new Date(ym.y, ym.m + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  const cells: (string | null)[] = [
+    ...Array.from({ length: lead }, () => null),
+    ...Array.from({ length: daysIn }, (_, i) => dayKey(new Date(ym.y, ym.m, i + 1))),
+  ];
+  const isCurrent = ym.y === t.getFullYear() && ym.m === t.getMonth();
+  const size = Math.min(Math.floor((Math.min(width, 520) - 48 - 36 - 6 * 8) / 7), 44);
+
+  const monthKeys = cells.filter((c): c is string => !!c && c <= today);
+  const totals = monthKeys.map((k) => sumDay(log[k]));
+  const sum = totals.reduce((a, b) => a + b, 0);
+  const logged = totals.filter((x) => x > 0).length;
+  const reached = monthKeys.filter((k) => log[k] && sumDay(log[k]) >= log[k].goal).length;
+
+  return (
+    <View style={styles.pad}>
+      <Reveal delay={stagger * 2}>
+        <Nav
+          label={`${monthName(ym.m).replace(/^./, (c) => c.toUpperCase())}`}
+          sub={String(ym.y)}
+          onPrev={() => setYm(ym.m === 0 ? { y: ym.y - 1, m: 11 } : { y: ym.y, m: ym.m - 1 })}
+          onNext={() => setYm(ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 })}
+          canNext={!isCurrent}
+        />
+      </Reveal>
+      <Reveal delay={stagger * 3} style={{ marginTop: 22 }}>
+        <Glass radius={28} style={{ padding: 18 }}>
+          <View style={styles.grid}>
+            {WD.map((d, i) => (
+              <View key={i} style={{ width: size, alignItems: 'center' }}>
+                <T variant="label" size={10}>
+                  {d}
+                </T>
+              </View>
+            ))}
+          </View>
+          <View style={[styles.grid, { marginTop: 10, rowGap: 8 }]}>
+            {cells.map((k, i) => (
+              <DayCell key={i} k={k} log={log} today={today} size={size} delay={i * 14} />
+            ))}
+          </View>
+        </Glass>
+      </Reveal>
+      <View style={styles.statRow}>
+        <Stat value={liters(sum)} label="Totale del mese" delay={stagger * 5} />
+        <Stat value={logged ? liters(sum / logged, 2) : '—'} label="Media al giorno" delay={stagger * 6} />
+      </View>
+      <View style={styles.statRow}>
+        <Stat value={`${reached}`} label="Giorni a obiettivo" delay={stagger * 7} />
+        <Stat value={`${stats.bestStreak}`} label="Serie record" delay={stagger * 8} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.paper },
+  pad: { paddingHorizontal: 24 },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  navBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  stat: { padding: 18, minHeight: 92, justifyContent: 'space-between' },
+  statRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  hourChart: { flexDirection: 'row', alignItems: 'flex-end', height: 96 },
+  hourCol: { flex: 1, alignItems: 'center' },
+  hourAxis: { flexDirection: 'row', marginTop: 8 },
+  hourLabel: { flex: 1, textAlign: 'center' },
+  entry: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
+  entryBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
+  entryIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
+  undoText: { color: C.white, fontFamily: F.semibold, fontSize: 14 },
+  tube: { width: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,18,22,0.06)', overflow: 'hidden', justifyContent: 'flex-end' },
+  tubeFill: { width: '100%', borderRadius: 15, overflow: 'hidden' },
+  tubeShine: { position: 'absolute', left: 5, top: 6, bottom: 6, width: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  tubeGoal: { position: 'absolute', left: 6, right: 6, height: 2, borderRadius: 1, backgroundColor: 'rgba(11,18,22,0.18)' },
+  check: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' },
+  todayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.dot, marginTop: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, justifyContent: 'flex-start' },
+  cell: { backgroundColor: 'rgba(11,18,22,0.045)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  cellFill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  cellText: { fontFamily: F.semibold, fontSize: 13 },
+});

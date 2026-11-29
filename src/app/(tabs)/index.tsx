@@ -1,0 +1,259 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect, useRef, useState } from 'react';
+import { LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_SPACE } from '@/components/AppTabs';
+import { Backdrop } from '@/components/Backdrop';
+import { BubbleBatch, Bubbles, Burst, BurstData, FloatLabel, makeBubbleBatch, makeBurst } from '@/components/Effects';
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icons';
+import { PressableScale } from '@/components/PressableScale';
+import { Toast } from '@/components/Toast';
+import { T } from '@/components/Typo';
+import { useCountUp } from '@/components/useCountUp';
+import { Water } from '@/components/Water';
+import { WaterText } from '@/components/WaterText';
+import { useClock } from '@/components/useClock';
+import { QUICK } from '@/lib/drinkIcon';
+import { dateLabel, ml } from '@/lib/format';
+import { dur, ease } from '@/lib/motion';
+import { expectedBy } from '@/lib/reminders';
+import { useSipp } from '@/lib/store';
+import { C, F } from '@/lib/theme';
+import type { Drink } from '@/lib/model';
+
+const MIN_LEVEL = 0.035;
+
+export default function Today() {
+  const { total, goal, stats, settings, addDrink, removeDrink, today } = useSipp();
+  const insets = useSafeAreaInsets();
+  const [size, setSize] = useState({ w: 390, h: 844 });
+  const W = size.w;
+  const H = size.h;
+  const topLimit = insets.top + 58;
+
+  const pct = goal > 0 ? total / goal : 0;
+  const levelFor = (p: number) => H - (H - topLimit) * (MIN_LEVEL + (1 - MIN_LEVEL) * Math.min(Math.max(p, 0), 1));
+
+  // Livello dell'acqua (in px dall'alto)
+  const surface = useSharedValue(levelFor(pct));
+  const first = useRef(true);
+  useEffect(() => {
+    const target = levelFor(pct);
+    if (first.current) {
+      // all'apertura l'acqua sale dal fondo
+      surface.value = H;
+      surface.value = withTiming(target, { duration: 1600, easing: ease.out });
+      first.current = false;
+    } else {
+      surface.value = withTiming(target, { duration: dur.level, easing: ease.soft });
+    }
+  }, [pct, H, topLimit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const surfaceNow = useDerivedValue(() => surface.value);
+
+  // Effetti
+  const [bubbles, setBubbles] = useState<BubbleBatch[]>([]);
+  const [float, setFloat] = useState({ n: 0, text: '', x: 0 });
+  const [burst, setBurst] = useState<BurstData | null>(null);
+  const seq = useRef(0);
+  const [undo, setUndo] = useState<Drink | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const shown = useCountUp(total);
+  const now = useClock();
+  const expected = expectedBy(now, goal, settings);
+  const pacePct = goal > 0 ? expected / goal : 0;
+  const ahead = total >= expected;
+  const left = Math.max(goal - total, 0);
+  const reached = total >= goal;
+
+  const add = (amount: number, x: number) => {
+    const before = total;
+    const d = addDrink(amount);
+    const id = ++seq.current;
+    const batch = makeBubbleBatch(id, x, H - levelFor(pct) - 30);
+    setBubbles((b) => [...b, batch]);
+    setTimeout(() => setBubbles((b) => b.filter((z) => z.id !== id)), 2600);
+    setFloat({ n: id, text: `+${amount}`, x });
+    if (before < goal && before + amount >= goal) {
+      const burstData = makeBurst(id);
+      setTimeout(() => setBurst(burstData), 350);
+      setTimeout(() => setBurst(null), 1700);
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    setUndo(d);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), 3800);
+  };
+
+  const status = (() => {
+    if (reached) return pct >= 1.5 ? 'Oltre il bordo. Ottimo lavoro.' : 'Hai completato la giornata.';
+    if (total === 0) return 'Inizia con un bicchiere d’acqua.';
+    if (ahead) return 'Sei in anticipo sul tuo ritmo.';
+    return `Un po’ indietro: ${ml(expected - total)} ml per rimetterti in pari.`;
+  })();
+
+  const heroTop = insets.top + 86;
+  const displaySize = Math.min(W * 0.3, 128);
+
+  const heroText = (
+    <View style={[styles.hero, { top: heroTop }]} pointerEvents="none">
+      <View style={styles.numberRow}>
+        <WaterText
+          surface={surfaceNow}
+          offsetY={0}
+          dry={C.ink}
+          wet={C.white}
+          style={[styles.display, { fontSize: displaySize, lineHeight: displaySize * 1.02, letterSpacing: -displaySize * 0.045 }]}
+        >
+          {ml(shown)}
+        </WaterText>
+        <WaterText
+          surface={surfaceNow}
+          offsetY={0}
+          dry={C.ink}
+          wet={C.white}
+          style={[styles.unit, { marginBottom: displaySize * 0.16 }]}
+        >
+          ml
+        </WaterText>
+      </View>
+      <WaterText surface={surfaceNow} offsetY={0} dry={C.muted} wet="rgba(255,255,255,0.85)" style={styles.meta}>
+        DI {ml(goal)} ML · {Math.round(pct * 100)}%
+      </WaterText>
+      <View style={{ flexDirection: 'row', marginTop: 22 }}>
+        <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={styles.headline}>
+          {reached ? 'Obiettivo raggiunto' : `Ancora ${ml(left)} ml`}
+        </WaterText>
+        <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.headline}>
+          .
+        </WaterText>
+      </View>
+      <WaterText
+        surface={surfaceNow}
+        offsetY={0}
+        dry={C.inkSoft}
+        wet="rgba(255,255,255,0.9)"
+        style={[styles.status, { maxWidth: W * 0.8 }]}
+      >
+        {status}
+      </WaterText>
+    </View>
+  );
+
+  const paceY = levelFor(pacePct);
+  const floatY = H - insets.bottom - TAB_BAR_SPACE - 96 - 40;
+  const showPace = !reached && pacePct > 0.04 && pacePct < 0.98;
+
+  return (
+    <View
+      style={styles.root}
+      onLayout={(e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    >
+      <Backdrop />
+      <Water width={W} height={H} surface={surfaceNow} />
+
+      {/* Linea del ritmo: dove dovresti essere a quest'ora */}
+      {showPace ? (
+        <View pointerEvents="none" style={[styles.pace, { top: paceY }]}>
+          <View style={[styles.paceLine, { borderColor: ahead ? 'rgba(255,255,255,0.55)' : 'rgba(11,18,22,0.22)' }]} />
+          <T variant="label" size={9} color={ahead ? 'rgba(255,255,255,0.9)' : C.muted} style={styles.paceLabel}>
+            ritmo
+          </T>
+        </View>
+      ) : null}
+
+      {heroText}
+
+      {/* Intestazione */}
+      <View style={[styles.header, { top: insets.top + 14 }]}>
+        <T variant="label" color={C.inkSoft}>
+          {dateLabel(new Date(today + 'T12:00:00'))}
+        </T>
+        <Glass radius={999} style={styles.streak}>
+          <Icon name="flame" size={17} color={C.flame} fill={stats.streak > 0 ? C.flame : undefined} stroke={1.6} />
+          <T variant="number" size={16}>
+            {stats.streak}
+          </T>
+        </Glass>
+      </View>
+
+      <FloatLabel
+        trigger={float.n}
+        text={float.text}
+        x={float.x - 24}
+        y={floatY}
+        color={floatY > levelFor(pct) ? C.white : C.ink}
+      />
+      <Burst data={burst} x={W / 2} y={heroTop + displaySize * 0.5} />
+      <Bubbles batches={bubbles} bottomY={H - 16} />
+
+      {/* Aggiunta rapida */}
+      <View style={[styles.quick, { bottom: insets.bottom + TAB_BAR_SPACE }]}>
+        {QUICK.map((q, i) => (
+          <PressableScale
+            key={q.ml}
+            outerStyle={{ flex: 1 }}
+            haptic="medium"
+            onPress={() => add(q.ml, 16 + ((W - 32) / 4) * (i + 0.5))}
+            accessibilityLabel={`Aggiungi ${q.ml} millilitri`}
+          >
+            <Glass radius={26} interactive variant="regular" style={styles.tile}>
+              <Icon name={q.icon} size={26} color={C.ink} stroke={1.6} />
+              <View style={styles.tileAmount}>
+                <T variant="number" size={21}>
+                  {q.ml}
+                </T>
+                <T variant="label" size={9} color={C.muted} style={{ marginLeft: 2, marginBottom: 3 }}>
+                  ml
+                </T>
+              </View>
+            </Glass>
+          </PressableScale>
+        ))}
+      </View>
+
+      <Toast show={!!undo} bottom={insets.bottom + TAB_BAR_SPACE + 96 + 14}>
+        <View style={styles.toastIcon}>
+          <Icon name="drop" size={18} color={C.white} fill={C.white} />
+        </View>
+        <T variant="headline" size={16}>
+          {undo ? `${undo.ml} ml aggiunti` : ''}
+        </T>
+        <Pressable
+          onPress={() => {
+            if (undo) removeDrink(today, undo.t);
+            setUndo(null);
+          }}
+          style={styles.undoBtn}
+        >
+          <T style={styles.undoText}>Annulla</T>
+        </Pressable>
+      </Toast>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.paper, overflow: 'hidden' },
+  header: { position: 'absolute', left: 24, right: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },
+  hero: { position: 'absolute', left: 24, right: 24 },
+  numberRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  display: { fontFamily: F.heavy, includeFontPadding: false },
+  unit: { fontFamily: F.semibold, fontSize: 26, marginLeft: 6 },
+  meta: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, marginTop: 6 },
+  headline: { fontFamily: F.semibold, fontSize: 22, letterSpacing: -0.3 },
+  status: { fontFamily: F.regular, fontSize: 15, lineHeight: 21, marginTop: 4 },
+  pace: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  paceLine: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', marginLeft: 24 },
+  paceLabel: { marginHorizontal: 10 },
+  quick: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },
+  tile: { height: 96, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tileAmount: { flexDirection: 'row', alignItems: 'flex-end' },
+  toastIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, marginLeft: 4 },
+  undoText: { color: C.white, fontFamily: F.semibold, fontSize: 14 },
+});

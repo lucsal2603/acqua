@@ -1,0 +1,231 @@
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_SPACE } from '@/components/AppTabs';
+import { Backdrop } from '@/components/Backdrop';
+import { Row, Stepper, Toggle } from '@/components/Controls';
+import { Glass } from '@/components/Glass';
+import { Icon } from '@/components/Icons';
+import { PressableScale } from '@/components/PressableScale';
+import { Reveal } from '@/components/Reveal';
+import { T } from '@/components/Typo';
+import { useCountUp } from '@/components/useCountUp';
+import { ml } from '@/lib/format';
+import { ACTIVITIES, NEEDS } from '@/lib/goal';
+import { stagger } from '@/lib/motion';
+import { askNotificationPermission } from '@/lib/reminders';
+import { useSipp } from '@/lib/store';
+import { C, F } from '@/lib/theme';
+
+const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
+
+export default function Profilo() {
+  const insets = useSafeAreaInsets();
+  const { settings: s, updateSettings, goal, breakdown, total, stats, resetAll } = useSipp();
+  const shownGoal = useCountUp(goal, 600);
+  const manual = s.manualGoal != null;
+
+  const confirmReset = () => {
+    const go = () => resetAll();
+    if (Platform.OS === 'web') {
+      if (window.confirm('Cancellare tutti i dati di Sipp?')) go();
+      return;
+    }
+    Alert.alert('Cancella tutti i dati', 'Storico, traguardi e impostazioni verranno eliminati.', [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Cancella', style: 'destructive', onPress: go },
+    ]);
+  };
+
+  return (
+    <View style={styles.root}>
+      <Backdrop />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 18, paddingBottom: insets.bottom + TAB_BAR_SPACE + 40, paddingHorizontal: 24 }} showsVerticalScrollIndicator={false}>
+        <Reveal>
+          <T variant="title" dot>
+            Profilo
+          </T>
+        </Reveal>
+
+        {/* Obiettivo */}
+        <Reveal delay={stagger} style={{ marginTop: 22 }}>
+          <Glass radius={30} style={{ padding: 22 }}>
+            <T variant="label">Obiettivo giornaliero</T>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 }}>
+              <T variant="display" size={64} style={{ lineHeight: 68 }}>
+                {ml(shownGoal)}
+              </T>
+              <T variant="headline" size={20} style={{ marginLeft: 6, marginBottom: 10 }}>
+                ml
+              </T>
+            </View>
+            <View style={styles.breakdown}>
+              {manual ? (
+                <Line k="Impostato a mano" v={`${ml(goal)} ml`} />
+              ) : (
+                <>
+                  <Line k={`Peso · ${s.weightKg} kg × 33 ml`} v={`${ml(breakdown.base)}`} />
+                  <Line k="Attività fisica" v={`+${ml(breakdown.activity)}`} />
+                  <Line k="Esigenze" v={`+${ml(breakdown.needs)}`} />
+                </>
+              )}
+            </View>
+          </Glass>
+        </Reveal>
+
+        <Section title="Corpo e attività" delay={stagger * 2}>
+          <Glass radius={26} style={styles.card}>
+            <Row title="Peso" first>
+              <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
+            </Row>
+            <View style={styles.activityGrid}>
+              {ACTIVITIES.map((a) => {
+                const on = s.activity === a.key;
+                return (
+                  <PressableScale key={a.key} outerStyle={styles.activityCell} onPress={() => updateSettings({ activity: a.key })} scaleTo={0.96}>
+                    <View style={[styles.activity, on && styles.activityOn]}>
+                      <T style={[styles.activityTitle, on && { color: C.white }]}>{a.label}</T>
+                      <T style={[styles.activityHint, on && { color: 'rgba(255,255,255,0.7)' }]}>{a.hint}</T>
+                    </View>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </Glass>
+        </Section>
+
+        <Section title="Esigenze individuali" delay={stagger * 3}>
+          <Glass radius={26} style={styles.card}>
+            {NEEDS.map((n, i) => (
+              <Row key={n.key} title={n.label} hint={`${n.hint} · +${n.extra} ml`} first={i === 0}>
+                <Toggle value={s.needs[n.key]} onChange={(v) => updateSettings({ needs: { ...s.needs, [n.key]: v } })} />
+              </Row>
+            ))}
+            <Row title="Obiettivo manuale" hint="Ignora il calcolo e scegli tu">
+              <Toggle value={manual} onChange={(v) => updateSettings({ manualGoal: v ? goal : null })} />
+            </Row>
+            {manual ? (
+              <Row title="Quantità">
+                <Stepper value={s.manualGoal ?? goal} onChange={(v) => updateSettings({ manualGoal: v })} step={100} min={800} max={6000} format={(v) => `${ml(v)}`} />
+              </Row>
+            ) : null}
+          </Glass>
+        </Section>
+
+        <Section title="Promemoria" delay={stagger * 4}>
+          <Glass radius={26} style={styles.card}>
+            <Row title="Promemoria intelligenti" hint="Ti avvisiamo solo quando sei indietro sul tuo ritmo, mai subito dopo un sorso." first>
+              <Toggle
+                value={s.reminders}
+                onChange={async (v) => {
+                  if (v) await askNotificationPermission();
+                  updateSettings({ reminders: v });
+                }}
+              />
+            </Row>
+            <Row title="Sveglia">
+              <Stepper value={s.wakeHour} onChange={(v) => updateSettings({ wakeHour: v })} step={1} min={4} max={s.sleepHour - 6} format={hour} />
+            </Row>
+            <Row title="Buonanotte">
+              <Stepper value={s.sleepHour} onChange={(v) => updateSettings({ sleepHour: v })} step={1} min={s.wakeHour + 6} max={24} format={hour} />
+            </Row>
+          </Glass>
+        </Section>
+
+        <Section title="Widget" delay={stagger * 5}>
+          <Glass radius={26} style={[styles.card, { flexDirection: 'row', alignItems: 'center', paddingVertical: 18, gap: 18 }]}>
+            <WidgetPreview total={total} goal={goal} streak={stats.streak} />
+            <View style={{ flex: 1 }}>
+              <T variant="headline" size={17}>
+                Sipp sulla Home
+              </T>
+              <T variant="body" size={13} color={C.muted} style={{ marginTop: 4, lineHeight: 18 }}>
+                Tieni premuto sulla schermata Home, tocca Modifica e poi Aggiungi widget. Su iPhone puoi registrare un bicchiere direttamente dal widget.
+              </T>
+            </View>
+          </Glass>
+        </Section>
+
+        <Reveal delay={stagger * 6} style={{ marginTop: 28, alignItems: 'center' }}>
+          <Pressable onPress={confirmReset} hitSlop={10}>
+            <T style={styles.reset}>Cancella tutti i dati</T>
+          </Pressable>
+          <T variant="label" size={10} style={{ marginTop: 14 }}>
+            Sipp · un sorso alla volta
+          </T>
+        </Reveal>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Section({ title, delay, children }: { title: string; delay: number; children: React.ReactNode }) {
+  return (
+    <Reveal delay={delay} style={{ marginTop: 28 }}>
+      <T variant="label" style={{ marginBottom: 10, marginLeft: 4 }}>
+        {title}
+      </T>
+      {children}
+    </Reveal>
+  );
+}
+
+function Line({ k, v }: { k: string; v: string }) {
+  return (
+    <View style={styles.line}>
+      <T variant="label" color={C.inkSoft}>
+        {k}
+      </T>
+      <View style={styles.leader} />
+      <T variant="label" color={C.ink}>
+        {v}
+      </T>
+    </View>
+  );
+}
+
+function WidgetPreview({ total, goal, streak }: { total: number; goal: number; streak: number }) {
+  const pct = goal ? Math.min(total / goal, 1) : 0;
+  const L = (n: number) => (n / 1000).toFixed(1).replace('.', ',');
+  return (
+    <View style={styles.widget}>
+      <LinearGradient colors={[C.waterTop, C.waterMid, C.waterDeep]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <T style={styles.wBrand}>Sipp</T>
+        {streak > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <Icon name="flame" size={11} color={C.white} fill={C.white} />
+            <T style={styles.wBrand}>{streak}</T>
+          </View>
+        ) : null}
+      </View>
+      <View style={{ flex: 1 }} />
+      <T style={styles.wNum}>{L(total)}</T>
+      <T style={styles.wSub}>di {L(goal)} L</T>
+      <View style={styles.wTrack}>
+        <View style={[styles.wFill, { width: `${pct * 100}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.paper },
+  card: { paddingHorizontal: 18 },
+  breakdown: { marginTop: 16, gap: 8 },
+  line: { flexDirection: 'row', alignItems: 'center' },
+  leader: { flex: 1, height: 1, borderBottomWidth: 1, borderStyle: 'dotted', borderColor: 'rgba(11,18,22,0.2)', marginHorizontal: 8, marginTop: 2 },
+  activityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 16 },
+  activityCell: { width: '48.5%' },
+  activity: { borderRadius: 18, padding: 12, backgroundColor: 'rgba(11,18,22,0.04)', minHeight: 70 },
+  activityOn: { backgroundColor: C.ink },
+  activityTitle: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  activityHint: { fontFamily: F.regular, fontSize: 12, color: C.muted, marginTop: 2, lineHeight: 16 },
+  widget: { width: 104, height: 104, borderRadius: 24, overflow: 'hidden', padding: 11 },
+  wBrand: { fontFamily: F.heavy, fontSize: 11, color: C.white },
+  wNum: { fontFamily: F.heavy, fontSize: 26, color: C.white, letterSpacing: -1, lineHeight: 28 },
+  wSub: { fontFamily: F.semibold, fontSize: 10, color: 'rgba(255,255,255,0.85)' },
+  wTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 6, overflow: 'hidden' },
+  wFill: { height: 4, borderRadius: 2, backgroundColor: C.white },
+  reset: { fontFamily: F.semibold, fontSize: 15, color: C.danger },
+});
