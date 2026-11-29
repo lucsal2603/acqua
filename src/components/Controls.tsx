@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { dur, ease } from '@/lib/motion';
@@ -7,6 +7,7 @@ import { Glass } from './Glass';
 import { Icon } from './Icons';
 import { PressableScale } from './PressableScale';
 import { T } from './Typo';
+import { useRepeatPress } from './useRepeatPress';
 
 /* ---------- Controllo segmentato con indicatore che scivola ---------- */
 
@@ -93,10 +94,21 @@ export function Stepper({
   max: number;
   format: (v: number) => string;
 }) {
-  const set = (v: number) => onChange(Math.max(min, Math.min(max, v)));
+  // valore corrente letto al volo durante la ripetizione
+  const cur = useRef(value);
+  useEffect(() => {
+    cur.current = value;
+  }, [value]);
+  const set = (v: number) => {
+    const n = Math.max(min, Math.min(max, v));
+    cur.current = n;
+    onChange(n);
+  };
+  const minus = useRepeatPress(() => set(cur.current - step));
+  const plus = useRepeatPress(() => set(cur.current + step));
   return (
     <View style={styles.stepper}>
-      <PressableScale onPress={() => set(value - step)} scaleTo={0.88} hitSlop={6}>
+      <PressableScale {...minus} haptic="none" scaleTo={0.88} hitSlop={6}>
         <Glass radius={999} interactive style={styles.stepBtn}>
           <Icon name="minus" size={18} />
         </Glass>
@@ -104,7 +116,7 @@ export function Stepper({
       <T variant="number" size={20} style={styles.stepValue}>
         {format(value)}
       </T>
-      <PressableScale onPress={() => set(value + step)} scaleTo={0.88} hitSlop={6}>
+      <PressableScale {...plus} haptic="none" scaleTo={0.88} hitSlop={6}>
         <Glass radius={999} interactive style={styles.stepBtn}>
           <Icon name="plus" size={18} />
         </Glass>

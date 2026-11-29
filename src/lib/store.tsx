@@ -4,7 +4,8 @@ import { AppState } from 'react-native';
 import { Achievement, ACHIEVEMENTS, isUnlocked } from './achievements';
 import { dayKey } from './dates';
 import { computeGoal, GoalBreakdown } from './goal';
-import { DEFAULT_SETTINGS, Drink, Log, Settings, sumDay, Unlocked } from './model';
+import { caffeineLimit, DrinkKind } from './drinks';
+import { caffeineOfDay, DEFAULT_SETTINGS, Drink, Log, Settings, sumDay, Unlocked } from './model';
 import { syncReminders } from './reminders';
 import { computeStats, Stats } from './stats';
 import { pullWidgetDrinks, pushWidget } from './widget';
@@ -21,10 +22,12 @@ type Store = {
   today: string;
   todayDrinks: Drink[];
   total: number;
+  caffeine: number;
+  caffeineMax: number;
   stats: Stats;
   celebrations: Achievement[];
   consumeCelebration: () => void;
-  addDrink: (ml: number) => Drink;
+  addDrink: (ml: number, kind?: DrinkKind) => Drink;
   removeDrink: (day: string, t: number) => void;
   restoreDrink: (day: string, d: Drink) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -128,6 +131,8 @@ export function SippProvider({ children }: { children: ReactNode }) {
   const stats = useMemo(() => computeStats(log), [log]);
   const todayDrinks = useMemo(() => log[today]?.drinks ?? [], [log, today]);
   const total = sumDay(log[today]);
+  const caffeine = caffeineOfDay(log[today]);
+  const caffeineMax = caffeineLimit(settings.needs);
 
   // Promemoria intelligenti e widget seguono i dati (sistemi esterni)
   useEffect(() => {
@@ -138,8 +143,8 @@ export function SippProvider({ children }: { children: ReactNode }) {
   }, [ready, settings, goal, total, today, stats.streak, todayDrinks]);
 
   const addDrink = useCallback(
-    (ml: number) => {
-      const d: Drink = { ml, t: Date.now() };
+    (ml: number, kind?: DrinkKind) => {
+      const d: Drink = kind && kind !== 'acqua' ? { ml, t: Date.now(), kind } : { ml, t: Date.now() };
       setToday(dayKey());
       commitLog(insertDrinks(logRef.current, [d], goalOf(settingsRef.current)));
       return d;
@@ -187,7 +192,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: Store = {
-    ready, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, stats,
+    ready, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, caffeine, caffeineMax, stats,
     celebrations, consumeCelebration, addDrink, removeDrink, restoreDrink, updateSettings, resetAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

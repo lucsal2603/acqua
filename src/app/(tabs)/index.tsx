@@ -9,6 +9,7 @@ import { BubbleBatch, Bubbles, Burst, BurstData, FloatLabel, makeBubbleBatch, ma
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icons';
 import { PressableScale } from '@/components/PressableScale';
+import { DrinkSheet } from '@/components/DrinkSheet';
 import { Toast } from '@/components/Toast';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
@@ -16,6 +17,7 @@ import { Water } from '@/components/Water';
 import { WaterText } from '@/components/WaterText';
 import { useClock } from '@/components/useClock';
 import { QUICK } from '@/lib/drinkIcon';
+import { bev, caffeineOf, DrinkKind, hydration } from '@/lib/drinks';
 import { dayLong, hhmm, ml, monthName } from '@/lib/format';
 import { dur, ease } from '@/lib/motion';
 import { expectedBy, sipPlan, todaySips } from '@/lib/plan';
@@ -29,7 +31,7 @@ const INTRO_DELAY = 150;
 const INTRO_CURVE: [number, number, number, number] = [0.33, 0.05, 0.25, 1];
 
 export default function Today() {
-  const { total, goal, stats, settings, addDrink, removeDrink, today, todayDrinks } = useSipp();
+  const { total, goal, stats, settings, addDrink, removeDrink, today, todayDrinks, caffeine, caffeineMax } = useSipp();
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState({ w: 390, h: 844 });
   const [measured, setMeasured] = useState(false);
@@ -92,9 +94,15 @@ export default function Today() {
   const nextSip = todaySips(now, lastT, total, goal, settings)[0];
   const plan = sipPlan(goal, settings);
 
-  const add = (amount: number, x: number) => {
+  // pannello "Cosa bevi?"
+  const [sheet, setSheet] = useState<{ open: boolean; key: number; kind: DrinkKind; ml?: number }>({ open: false, key: 0, kind: 'acqua' });
+  const openSheet = (kind: DrinkKind, amount?: number) => setSheet((s) => ({ open: true, key: s.key + 1, kind, ml: amount }));
+  const closeSheet = () => setSheet((s) => ({ ...s, open: false }));
+
+  const add = (volume: number, x: number, kind: DrinkKind = 'acqua') => {
     const before = total;
-    const d = addDrink(amount);
+    const amount = hydration(volume, kind);
+    const d = addDrink(volume, kind);
     const id = ++seq.current;
     const batch = makeBubbleBatch(id, x, H - levelFor(pct) - 30);
     setBubbles((b) => [...b, batch]);
@@ -168,11 +176,23 @@ export default function Today() {
           PROSSIMO SORSO {hhmm(nextSip)} · {plan.sipMl} ML
         </WaterText>
       ) : null}
+      {caffeine > 0 ? (
+        <WaterText
+          surface={surfaceNow}
+          offsetY={0}
+          dry={caffeine > caffeineMax ? C.danger : caffeine >= caffeineMax * 0.75 ? C.flame : C.inkSoft}
+          wet={C.white}
+          style={[styles.meta, { marginTop: 6 }]}
+        >
+          CAFFEINA {caffeine} / {caffeineMax} MG
+          {caffeine > caffeineMax ? ' · LIMITE SUPERATO' : caffeine >= caffeineMax * 0.75 ? ' · QUASI AL LIMITE' : ''}
+        </WaterText>
+      ) : null}
     </View>
   );
 
   const paceY = levelFor(pacePct);
-  const floatY = H - insets.bottom - TAB_BAR_SPACE - 96 - 40;
+  const floatY = H - insets.bottom - TAB_BAR_SPACE - 92 - 40;
   const showPace = !reached && pacePct > 0.04 && pacePct < 0.98;
 
   return (
@@ -231,31 +251,50 @@ export default function Today() {
             key={q.ml}
             outerStyle={{ flex: 1 }}
             haptic="medium"
-            onPress={() => add(q.ml, 16 + ((W - 32) / 4) * (i + 0.5))}
+            onPress={() => add(q.ml, 16 + ((W - 32) / 5) * (i + 0.5))}
+            onLongPress={() => openSheet('acqua', q.ml)}
+            delayLongPress={350}
             accessibilityLabel={`Aggiungi ${q.ml} millilitri`}
           >
-            <Glass radius={26} interactive variant="regular" style={styles.tile}>
-              <Icon name={q.icon} size={26} color={C.ink} stroke={1.6} />
+            <Glass radius={24} interactive variant="regular" style={styles.tile}>
+              <Icon name={q.icon} size={24} color={C.ink} stroke={1.6} />
               <View style={styles.tileAmount}>
-                <T variant="number" size={21}>
+                <T variant="number" size={19}>
                   {q.ml}
                 </T>
-                <T variant="label" size={9} color={C.muted} style={{ marginLeft: 2, marginBottom: 3 }}>
+                <T variant="label" size={8} color={C.muted} style={{ marginLeft: 1, marginBottom: 3 }}>
                   ml
                 </T>
               </View>
             </Glass>
           </PressableScale>
         ))}
+        <PressableScale outerStyle={{ flex: 1 }} onPress={() => openSheet('espresso')} accessibilityLabel="Altre bevande">
+          <Glass radius={24} interactive variant="regular" style={styles.tile}>
+            <Icon name="espresso" size={24} color={bev('espresso').tint} stroke={1.6} />
+            <T style={styles.moreText}>Altro</T>
+          </Glass>
+        </PressableScale>
       </View>
 
-      <Toast show={!!undo} bottom={insets.bottom + TAB_BAR_SPACE + 96 + 14}>
-        <View style={styles.toastIcon}>
-          <Icon name="drop" size={18} color={C.white} fill={C.white} />
+      <Toast show={!!undo && !sheet.open} bottom={insets.bottom + TAB_BAR_SPACE + 92 + 14}>
+        <View style={[styles.toastIcon, undo?.kind ? { backgroundColor: bev(undo.kind).tint } : null]}>
+          {undo?.kind ? (
+            <Icon name={bev(undo.kind).icon} size={18} color={C.white} stroke={1.8} />
+          ) : (
+            <Icon name="drop" size={18} color={C.white} fill={C.white} />
+          )}
         </View>
-        <T variant="headline" size={16}>
-          {undo ? `${undo.ml} ml aggiunti` : ''}
-        </T>
+        <View>
+          <T variant="headline" size={16}>
+            {undo ? (undo.kind ? `${bev(undo.kind).label} aggiunto` : `${undo.ml} ml aggiunti`) : ''}
+          </T>
+          {undo?.kind && caffeineOf(undo.ml, undo.kind) > 0 ? (
+            <T variant="label" size={10} color={caffeine > caffeineMax ? C.danger : caffeine >= caffeineMax * 0.75 ? C.flame : C.muted}>
+              Caffeina oggi {caffeine} / {caffeineMax} mg
+            </T>
+          ) : null}
+        </View>
         <Pressable
           onPress={() => {
             if (undo) removeDrink(today, undo.t);
@@ -266,6 +305,20 @@ export default function Today() {
           <T style={styles.undoText}>Annulla</T>
         </Pressable>
       </Toast>
+
+      <DrinkSheet
+        key={sheet.key}
+        open={sheet.open}
+        initial={{ kind: sheet.kind, ml: sheet.ml }}
+        bottomInset={insets.bottom + TAB_BAR_SPACE - 6}
+        caffeineToday={caffeine}
+        caffeineMax={caffeineMax}
+        onClose={closeSheet}
+        onAdd={(v, k) => {
+          closeSheet();
+          setTimeout(() => add(v, W - 16 - (W - 32) / 10, k), 250);
+        }}
+      />
     </View>
   );
 }
@@ -287,8 +340,9 @@ const styles = StyleSheet.create({
   pace: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
   paceLine: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', marginLeft: 24 },
   paceLabel: { marginHorizontal: 10 },
-  quick: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },
-  tile: { height: 96, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  quick: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 8 },
+  tile: { height: 92, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  moreText: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
   tileAmount: { flexDirection: 'row', alignItems: 'flex-end' },
   toastIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
   undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, marginLeft: 4 },

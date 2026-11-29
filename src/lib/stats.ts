@@ -1,5 +1,5 @@
 import { addDays, dayKey, fromKey } from './dates';
-import { Log, sumDay } from './model';
+import { caffeineOfDay, Log, sumDay } from './model';
 
 export type Stats = {
   totalMl: number;
@@ -14,6 +14,8 @@ export type Stats = {
   maxPct: number;
   goalWeekend: boolean; // sabato e domenica consecutivi a obiettivo
   balancedGoalDay: boolean; // obiettivo raggiunto bevendo mattina, pomeriggio e sera
+  kindsTried: number; // bevande diverse registrate
+  coffeeBreak: boolean; // obiettivo senza caffeina dopo aver registrato caffeina in passato
 };
 
 const reached = (log: Log, k: string) => {
@@ -37,7 +39,8 @@ export function computeStats(log: Log): Stats {
   const keys = Object.keys(log).filter((k) => log[k].drinks.length > 0).sort();
   let totalMl = 0, drinks = 0, goalDays = 0, earliest = 24 * 60, biggest = 0, maxDrinks = 0, maxPct = 0;
   let best = 0, run = 0, prev: string | null = null;
-  let goalWeekend = false, balanced = false;
+  let goalWeekend = false, balanced = false, coffeeBreak = false, hadCaffeine = false;
+  const kinds = new Set<string>();
 
   for (const k of keys) {
     const day = log[k];
@@ -47,11 +50,15 @@ export function computeStats(log: Log): Stats {
     maxDrinks = Math.max(maxDrinks, day.drinks.length);
     if (day.goal > 0) maxPct = Math.max(maxPct, total / day.goal);
     for (const d of day.drinks) {
+      kinds.add(d.kind ?? 'acqua');
       const dt = new Date(d.t);
       earliest = Math.min(earliest, dt.getHours() * 60 + dt.getMinutes());
       biggest = Math.max(biggest, d.ml);
     }
     const ok = reached(log, k);
+    const caf = caffeineOfDay(day);
+    if (ok && caf === 0 && hadCaffeine) coffeeBreak = true;
+    if (caf > 0) hadCaffeine = true;
     if (ok) {
       goalDays++;
       run = prev && dayKey(addDays(fromKey(prev), 1)) === k ? run + 1 : 1;
@@ -77,5 +84,7 @@ export function computeStats(log: Log): Stats {
     maxPct,
     goalWeekend,
     balancedGoalDay: balanced,
+    kindsTried: kinds.size,
+    coffeeBreak,
   };
 }

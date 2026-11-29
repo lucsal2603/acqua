@@ -16,7 +16,8 @@ import { addDays, dayKey, fromKey, startOfWeek } from '@/lib/dates';
 import { iconFor } from '@/lib/drinkIcon';
 import { dayLong, hhmm, liters, ml, monthName } from '@/lib/format';
 import type { Drink, Log } from '@/lib/model';
-import { sumDay } from '@/lib/model';
+import { caffeineOfDay, sumDay, waterOfDay } from '@/lib/model';
+import { bev, hydration } from '@/lib/drinks';
 import { dur, ease, stagger } from '@/lib/motion';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
@@ -94,6 +95,38 @@ function Stat({ value, label, delay }: { value: string; label: string; delay: nu
   );
 }
 
+const OTHER_TOP = '#E7C8A6';
+const OTHER_BOTTOM = '#B98A62';
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+      <T variant="label" size={10}>
+        {label}
+      </T>
+    </View>
+  );
+}
+
+/** Ripartizione del giorno: acqua, altre bevande, caffeina. */
+function Split({ water, other, caffeine }: { water: number; other: number; caffeine: number }) {
+  const sum = water + other || 1;
+  return (
+    <View style={{ marginTop: 14 }}>
+      <View style={styles.splitBar}>
+        <View style={{ flex: water / sum, backgroundColor: C.waterMid }} />
+        {other > 0 ? <View style={{ flex: other / sum, backgroundColor: OTHER_BOTTOM }} /> : null}
+      </View>
+      <View style={[styles.legend, { justifyContent: 'flex-start', gap: 14, marginTop: 8 }]}>
+        <Legend color={C.waterMid} label={`Acqua ${ml(water)} ml`} />
+        {other > 0 ? <Legend color={OTHER_BOTTOM} label={`Altre ${ml(other)} ml`} /> : null}
+        {caffeine > 0 ? <Legend color={C.flame} label={`Caffeina ${caffeine} mg`} /> : null}
+      </View>
+    </View>
+  );
+}
+
 /* ----------------------------- GIORNO ----------------------------- */
 
 function DayView() {
@@ -116,7 +149,8 @@ function DayView() {
 
   // ml per ora, da sveglia a sonno
   const hours = Array.from({ length: settings.sleepHour - settings.wakeHour + 1 }, (_, i) => settings.wakeHour + i);
-  const perHour = hours.map((h) => drinks.filter((d) => new Date(d.t).getHours() === h).reduce((s, d) => s + d.ml, 0));
+  const perHour = hours.map((h) => drinks.filter((d) => new Date(d.t).getHours() === h)
+    .reduce((s, d) => s + hydration(d.ml, d.kind), 0));
   const maxH = Math.max(500, ...perHour);
 
   return (
@@ -142,6 +176,7 @@ function DayView() {
             </T>
           </View>
           <T variant="label">{goal ? `di ${ml(goal)} ml · ${Math.round((total / goal) * 100)}%` : 'nessun dato'}</T>
+          {total > 0 ? <Split water={waterOfDay(day)} other={total - waterOfDay(day)} caffeine={caffeineOfDay(day)} /> : null}
         </Reveal>
 
         <Reveal delay={stagger * 4} style={{ marginTop: 22 }}>
@@ -175,12 +210,19 @@ function DayView() {
             <Glass radius={24} style={{ paddingHorizontal: 18 }}>
               {[...drinks].reverse().map((d, i) => (
                 <View key={d.t} style={[styles.entry, i > 0 && styles.entryBorder]}>
-                  <View style={styles.entryIcon}>
-                    <Icon name={iconFor(d.ml)} size={20} color={C.azureDeep} stroke={1.7} />
+                  <View style={[styles.entryIcon, d.kind ? { backgroundColor: `${bev(d.kind).tint}1A` } : null]}>
+                    <Icon name={d.kind ? bev(d.kind).icon : iconFor(d.ml)} size={20} color={d.kind ? bev(d.kind).tint : C.azureDeep} stroke={1.7} />
                   </View>
-                  <T variant="headline" size={17} style={{ flex: 1 }}>
-                    {ml(d.ml)} ml
-                  </T>
+                  <View style={{ flex: 1 }}>
+                    <T variant="headline" size={17}>
+                      {d.kind ? bev(d.kind).label : `${ml(d.ml)} ml`}
+                    </T>
+                    {d.kind ? (
+                      <T variant="label" size={10}>
+                        {ml(d.ml)} ml · conta {ml(hydration(d.ml, d.kind))} ml
+                      </T>
+                    ) : null}
+                  </View>
                   <T variant="label" size={12} style={{ marginRight: 14 }}>
                     {hhmm(d.t)}
                   </T>
@@ -202,7 +244,7 @@ function DayView() {
       </View>
       <Toast show={!!removed} bottom={insets.bottom + TAB_BAR_SPACE + 12}>
         <T variant="headline" size={16} style={{ marginLeft: 6 }}>
-          {removed ? `${removed.d.ml} ml eliminati` : ''}
+          {removed ? (removed.d.kind ? `${bev(removed.d.kind).label} eliminato` : `${removed.d.ml} ml eliminati`) : ''}
         </T>
         <Pressable
           style={styles.undoBtn}
@@ -234,7 +276,7 @@ function Bar({ value, height, width, delay }: { value: number; height: number; w
 
 /* ---------------------------- SETTIMANA ---------------------------- */
 
-function Tube({ total, goal, isToday, future, label, delay }: { total: number; goal: number; isToday: boolean; future: boolean; label: string; delay: number }) {
+function Tube({ total, other = 0, goal, isToday, future, label, delay }: { total: number; other?: number; goal: number; isToday: boolean; future: boolean; label: string; delay: number }) {
   const H = 190;
   const pct = goal > 0 ? total / goal : 0;
   const p = useSharedValue(0);
@@ -255,6 +297,9 @@ function Tube({ total, goal, isToday, future, label, delay }: { total: number; g
       <View style={[styles.tube, { height: H }, future && { opacity: 0.4 }]}>
         <Animated.View style={[styles.tubeFill, fill]}>
           <LinearGradient colors={[C.waterTop, C.waterMid, C.waterDeep]} style={StyleSheet.absoluteFill} />
+          {other > 0 && total > 0 ? (
+            <LinearGradient colors={[OTHER_TOP, OTHER_BOTTOM]} style={[styles.tubeOther, { height: `${Math.min(other / total, 1) * 100}%` }]} />
+          ) : null}
           <View style={styles.tubeShine} />
         </Animated.View>
         <View style={[styles.tubeGoal, { bottom: H / 1.15 }]} />
@@ -273,6 +318,8 @@ function WeekView() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
   const keys = days.map(dayKey);
   const totals = keys.map((k) => sumDay(log[k]));
+  const others = keys.map((k, i) => totals[i] - waterOfDay(log[k]));
+  const caffeines = keys.map((k) => caffeineOfDay(log[k]));
   const goals = keys.map((k) => log[k]?.goal ?? 0);
   const past = keys.filter((k) => k <= today);
   const avg = past.length ? totals.slice(0, past.length).reduce((a, b) => a + b, 0) / past.length : 0;
@@ -301,6 +348,7 @@ function WeekView() {
               <Tube
                 key={keys[i]}
                 total={totals[i]}
+                other={others[i]}
                 goal={goals[i] || refGoal}
                 isToday={keys[i] === today}
                 future={keys[i] > today}
@@ -309,6 +357,12 @@ function WeekView() {
               />
             ))}
           </View>
+          {others.some((o) => o > 0) ? (
+            <View style={styles.legend}>
+              <Legend color={C.waterMid} label="Acqua" />
+              <Legend color={OTHER_BOTTOM} label="Altre bevande" />
+            </View>
+          ) : null}
         </Glass>
       </Reveal>
       <View style={styles.statRow}>
@@ -319,6 +373,20 @@ function WeekView() {
         <Stat value={liters(sum)} label="Totale" delay={stagger * 7} />
         <Stat value={liters(best, 2)} label="Giorno migliore" delay={stagger * 8} />
       </View>
+      {others.some((o) => o > 0) || caffeines.some((c) => c > 0) ? (
+        <View style={styles.statRow}>
+          <Stat
+            value={`${sum ? Math.round((others.reduce((a, b) => a + b, 0) / sum) * 100) : 0}%`}
+            label="Da altre bevande"
+            delay={stagger * 9}
+          />
+          <Stat
+            value={`${past.length ? Math.round(caffeines.slice(0, past.length).reduce((a, b) => a + b, 0) / past.length) : 0} mg`}
+            label="Caffeina media"
+            delay={stagger * 10}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -434,6 +502,9 @@ const styles = StyleSheet.create({
   undoText: { color: C.white, fontFamily: F.semibold, fontSize: 14 },
   tube: { width: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,18,22,0.06)', overflow: 'hidden', justifyContent: 'flex-end' },
   tubeFill: { width: '100%', borderRadius: 15, overflow: 'hidden' },
+  tubeOther: { position: 'absolute', left: 0, right: 0, top: 0 },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12, flexWrap: 'wrap' },
+  splitBar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(11,18,22,0.06)' },
   tubeShine: { position: 'absolute', left: 5, top: 6, bottom: 6, width: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
   tubeGoal: { position: 'absolute', left: 6, right: 6, height: 2, borderRadius: 1, backgroundColor: 'rgba(11,18,22,0.18)' },
   check: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center' },

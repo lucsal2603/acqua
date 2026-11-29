@@ -2,14 +2,14 @@ export type Activity = 'sedentario' | 'leggero' | 'moderato' | 'intenso';
 export type Needs = { caldo: boolean; gravidanza: boolean; allattamento: boolean };
 
 export const ACTIVITIES: { key: Activity; label: string; hint: string; extra: number }[] = [
-  { key: 'sedentario', label: 'Sedentario', hint: 'Scrivania, pochi passi', extra: 0 },
-  { key: 'leggero', label: 'Leggero', hint: 'Camminate, 1–2 allenamenti', extra: 250 },
+  { key: 'sedentario', label: 'Sedentario', hint: 'Lavoro d’ufficio, nessun allenamento', extra: 0 },
+  { key: 'leggero', label: 'Leggero', hint: '1–2 allenamenti a settimana', extra: 250 },
   { key: 'moderato', label: 'Moderato', hint: '3–4 allenamenti a settimana', extra: 500 },
-  { key: 'intenso', label: 'Intenso', hint: 'Sport quasi ogni giorno', extra: 800 },
+  { key: 'intenso', label: 'Intenso', hint: '5+ allenamenti o lavoro fisico', extra: 800 },
 ];
 
 export const NEEDS: { key: keyof Needs; label: string; hint: string; extra: number }[] = [
-  { key: 'caldo', label: 'Clima caldo', hint: 'Estate o ambienti caldi', extra: 500 },
+  { key: 'caldo', label: 'Clima caldo', hint: 'Temperature elevate o ambienti caldi', extra: 500 },
   { key: 'gravidanza', label: 'Gravidanza', hint: 'Fabbisogno aumentato', extra: 300 },
   { key: 'allattamento', label: 'Allattamento', hint: 'Fabbisogno aumentato', extra: 700 },
 ];

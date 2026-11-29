@@ -11,6 +11,7 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
+import { BEVERAGES, caffeineLimit } from '@/lib/drinks';
 import { formatInterval, sipPlan } from '@/lib/plan';
 import { ACTIVITIES, NEEDS } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
@@ -138,7 +139,51 @@ export default function Profilo() {
           </Glass>
         </Section>
 
-        <Section title="Widget" delay={stagger * 5}>
+        <Section title="Bevande e caffeina" delay={stagger * 5}>
+          <Glass radius={26} style={styles.card}>
+            <Row
+              title="Limite di caffeina"
+              hint={`Indicazione EFSA: 400 mg al giorno per gli adulti, 200 mg in gravidanza o allattamento.`}
+              first
+            >
+              <T variant="number" size={20}>
+                {caffeineLimit(s.needs)} mg
+              </T>
+            </Row>
+            <View style={styles.bevHead}>
+              <T variant="label" style={{ flex: 1 }}>
+                Bevanda
+              </T>
+              <T variant="label" style={styles.bevCol}>
+                Conta
+              </T>
+              <T variant="label" style={styles.bevCol}>
+                Caffeina
+              </T>
+            </View>
+            {BEVERAGES.map((b) => (
+              <View key={b.key} style={styles.bevRow}>
+                <View style={[styles.bevIcon, { backgroundColor: `${b.tint}1A` }]}>
+                  <Icon name={b.icon} size={17} color={b.tint} stroke={1.7} />
+                </View>
+                <T variant="body" size={15} color={C.ink} style={{ flex: 1 }}>
+                  {b.label}
+                </T>
+                <T variant="label" color={C.ink} style={styles.bevCol}>
+                  {Math.round(b.factor * 100)}%
+                </T>
+                <T variant="label" color={b.caffeine ? C.ink : C.muted} style={styles.bevCol}>
+                  {b.caffeine ? `${b.caffeine} mg` : '—'}
+                </T>
+              </View>
+            ))}
+            <T variant="body" size={12} color={C.muted} style={{ paddingVertical: 14, lineHeight: 17 }}>
+              Valori indicativi per porzione standard. Caffè e tè idratano quasi come l’acqua se moderati, per questo contano in parte.
+            </T>
+          </Glass>
+        </Section>
+
+        <Section title="Widget" delay={stagger * 6}>
           <Glass radius={26} style={[styles.card, { flexDirection: 'row', alignItems: 'center', paddingVertical: 18, gap: 18 }]}>
             <WidgetPreview total={total} goal={goal} streak={stats.streak} />
             <View style={{ flex: 1 }}>
@@ -152,7 +197,7 @@ export default function Profilo() {
           </Glass>
         </Section>
 
-        <Reveal delay={stagger * 6} style={{ marginTop: 28, alignItems: 'center' }}>
+        <Reveal delay={stagger * 7} style={{ marginTop: 28, alignItems: 'center' }}>
           <Pressable onPress={confirmReset} hitSlop={10}>
             <T style={styles.reset}>Cancella tutti i dati</T>
           </Pressable>
@@ -233,5 +278,9 @@ const styles = StyleSheet.create({
   wSub: { fontFamily: F.semibold, fontSize: 10, color: 'rgba(255,255,255,0.85)' },
   wTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 6, overflow: 'hidden' },
   wFill: { height: 4, borderRadius: 2, backgroundColor: C.white },
+  bevHead: { flexDirection: 'row', paddingTop: 14, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
+  bevRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
+  bevIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  bevCol: { width: 72, textAlign: 'right' },
   reset: { fontFamily: F.semibold, fontSize: 15, color: C.danger },
 });
