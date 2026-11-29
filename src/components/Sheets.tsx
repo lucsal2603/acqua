@@ -252,6 +252,10 @@ export function RecapSheet({
 }
 
 const styles = StyleSheet.create({
+  bevGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, marginTop: 6, marginBottom: 6 },
+  bevCell: { width: '25%' },
+  bevBubble: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+  bevLabel: { fontFamily: F.medium, fontSize: 12, color: C.inkSoft, marginTop: 6 },
   backdrop: { backgroundColor: 'rgba(11,18,22,0.28)' },
   panelWrap: { position: 'absolute', left: 10, right: 10 },
   panel: { padding: 20, paddingBottom: 18 },
@@ -275,3 +279,52 @@ const styles = StyleSheet.create({
   recapIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(10,149,255,0.12)', alignItems: 'center', justifyContent: 'center' },
 });
+
+/* ---------------- scelta della bevanda ---------------- */
+
+export function BeverageSheet({
+  open,
+  bottom,
+  value,
+  beverages,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  bottom: number;
+  value: string;
+  beverages: Beverage[];
+  onClose: () => void;
+  onPick: (key: Beverage['key']) => void;
+}) {
+  return (
+    <Sheet
+      open={open}
+      bottom={bottom}
+      onClose={onClose}
+      title={
+        <T variant="title" size={26} style={{ lineHeight: 30 }}>
+          Cosa bevi<T variant="title" size={26} color={C.dot}>?</T>
+        </T>
+      }
+    >
+      <View style={styles.bevGrid}>
+        {beverages.map((x) => {
+          const on = x.key === value;
+          return (
+            <PressableScale key={x.key} outerStyle={styles.bevCell} onPress={() => onPick(x.key)} scaleTo={0.9} accessibilityLabel={x.label}>
+              <View style={{ alignItems: 'center' }}>
+                <View style={[styles.bevBubble, { backgroundColor: on ? x.tint : `${x.tint}1A` }]}>
+                  <Icon name={x.icon} size={26} color={on ? C.white : x.tint} stroke={1.7} />
+                </View>
+                <T style={[styles.bevLabel, on && { color: C.ink, fontFamily: F.semibold }]} numberOfLines={1}>
+                  {x.label}
+                </T>
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
+    </Sheet>
+  );
+}

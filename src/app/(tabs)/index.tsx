@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
@@ -18,7 +18,7 @@ import { useClock } from '@/components/useClock';
 import { useCountUp } from '@/components/useCountUp';
 import { WeekStrip } from '@/components/WeekStrip';
 import { BEVERAGES, bev, caffeineOf, DrinkKind, finishLabel, GLASS_ML, glasses, hydration, portionPhrase, waterPortions } from '@/lib/drinks';
-import { PartialSheet, RecapSheet } from '@/components/Sheets';
+import { BeverageSheet, PartialSheet, RecapSheet } from '@/components/Sheets';
 import { dayLong, hhmm, monthName } from '@/lib/format';
 import type { Drink } from '@/lib/model';
 import { todaySips } from '@/lib/plan';
@@ -50,6 +50,8 @@ export default function Today() {
   const portions = kind === 'acqua' ? waterPortions(settings.containers) : b.portions;
   const portion = portions.find((p) => p.key === portionKey) ?? portions[0];
   const [partial, setPartial] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [heroH, setHeroH] = useState(300);
   const [recap, setRecap] = useState(false);
   const pick = (k: DrinkKind) => {
     setKind(k);
@@ -132,6 +134,10 @@ export default function Today() {
 
   const title = reached ? 'Ben fatto!' : total === 0 ? 'Buongiorno!' : pct < 0.5 ? 'Continua così!' : 'Ci sei quasi!';
   const goalGlasses = Math.round(goal / GLASS_ML);
+  // il testo si adatta allo spazio tra la settimana e i controlli
+  const extra = (showRecapLink ? 34 : 0) + (caffeine >= caffeineMax * 0.75 ? 24 : 0);
+  const compact = heroH < 210 + extra;
+  const bigSize = Math.max(44, Math.min(W * 0.3, 120, heroH - (compact ? 80 : 110) - extra));
   const bottomSpace = insets.bottom + TAB_BAR_SPACE;
 
   return (
@@ -166,18 +172,20 @@ export default function Today() {
         </View>
 
         {/* progresso: testo grande, diventa bianco quando l'acqua lo copre */}
-        <View style={styles.heroArea}>
+        <View style={styles.heroArea} onLayout={(e: LayoutChangeEvent) => setHeroH(e.nativeEvent.layout.height)}>
           <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.title}>
             {title}
           </WaterText>
-          <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.drunk}>
-            Oggi hai bevuto
-          </WaterText>
+          {compact ? null : (
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.drunk}>
+              Oggi hai bevuto
+            </WaterText>
+          )}
           <View style={styles.amountRow}>
-            <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={[styles.big, { fontSize: Math.min(W * 0.3, 120) }]}>
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={[styles.big, { fontSize: bigSize, lineHeight: bigSize * 1.02 }]}>
               {glasses(shown)}
             </WaterText>
-            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.goalText}>
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={[styles.goalText, { marginBottom: bigSize * 0.16 }]}>
               su {goalGlasses} bicchieri
             </WaterText>
           </View>
@@ -208,23 +216,20 @@ export default function Today() {
         {/* scegli e aggiungi, su una lastra di vetro sempre leggibile */}
         <Glass radius={30} style={styles.panel} onLayout={(e: LayoutChangeEvent) => setPanelTop(e.nativeEvent.layout.y)}>
 
-        <T style={styles.section}>Cosa bevi</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginHorizontal: -16 }}>
-          {BEVERAGES.map((x) => {
-            const on = x.key === kind;
-            return (
-              <Pressable key={x.key} onPress={() => pick(x.key)} accessibilityLabel={x.label} style={styles.chipWrap}>
-                <View style={[styles.chip, { backgroundColor: on ? C.dot : 'rgba(11,18,22,0.06)' }]}>
-                  <Icon name={x.icon} size={24} color={on ? C.white : x.tint} stroke={1.7} />
-                </View>
-                <T style={[styles.chipLabel, on && { color: C.ink, fontFamily: F.semibold }]} numberOfLines={1}>
-                  {x.label}
-                </T>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
+        <View style={styles.panelTop}>
+          <PressableScale onPress={() => setPicker(true)} scaleTo={0.95} accessibilityLabel={`Bevanda: ${b.label}. Cambia`}>
+            <View style={styles.bevPill}>
+              <View style={[styles.bevDot, { backgroundColor: kind === 'acqua' ? C.dot : b.tint }]}>
+                <Icon name={b.icon} size={16} color={C.white} stroke={1.9} />
+              </View>
+              <T style={styles.bevName}>{b.label}</T>
+              <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
+            </View>
+          </PressableScale>
+          <Pressable onPress={() => setPartial(true)} hitSlop={8} accessibilityLabel="Solo una parte">
+            <T style={styles.subLink}>Solo una parte?</T>
+          </Pressable>
+        </View>
         <View style={styles.portions}>
           {portions.map((p) => {
             const on = p.key === portion.key;
@@ -245,12 +250,9 @@ export default function Today() {
             <T style={styles.addText}>{finishLabel(portion, b)}</T>
           </View>
         </PressableScale>
-        <View style={styles.subRow}>
-          <Pressable onPress={() => setPartial(true)} hitSlop={8} accessibilityLabel="Solo una parte">
-            <T style={styles.subLink}>Solo una parte?</T>
-          </Pressable>
-          {kind !== 'acqua' && caffeineOf(portion.ml, kind) ? <T style={styles.hint}>· caffeina {caffeineOf(portion.ml, kind)} mg</T> : null}
-        </View>
+        {kind !== 'acqua' && caffeineOf(portion.ml, kind) ? (
+          <T style={[styles.hint, { textAlign: 'center', marginTop: 8 }]}>Caffeina {caffeineOf(portion.ml, kind)} mg</T>
+        ) : null}
         </Glass>
       </View>
 
@@ -285,6 +287,17 @@ export default function Today() {
           setTimeout(() => add(f), 260);
         }}
       />
+      <BeverageSheet
+        open={picker}
+        bottom={bottomSpace - 6}
+        value={kind}
+        beverages={BEVERAGES}
+        onClose={() => setPicker(false)}
+        onPick={(k) => {
+          pick(k);
+          setPicker(false);
+        }}
+      />
       <RecapSheet open={recap} bottom={bottomSpace - 6} portions={waterPortions(settings.containers)} onClose={() => setRecap(false)} onSave={saveRecap} />
 
       {celebrate ? <Celebration total={total} goal={goal} onClose={() => setCelebrate(false)} bottom={bottomSpace + 12} /> : null}
@@ -306,18 +319,16 @@ const styles = StyleSheet.create({
   goalText: { fontFamily: F.semibold, fontSize: 20, marginLeft: 10, marginBottom: 18 },
   next: { fontFamily: F.regular, fontSize: 16, marginTop: 4 },
   panel: { padding: 16, paddingTop: 14 },
-  section: { fontFamily: F.semibold, fontSize: 18, color: C.ink, letterSpacing: -0.2 },
-  chips: { paddingHorizontal: 16, gap: 4, paddingTop: 10, paddingBottom: 2 },
-  chipWrap: { alignItems: 'center', width: 66 },
-  chip: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  chipLabel: { fontFamily: F.medium, fontSize: 11, color: C.muted, marginTop: 6 },
+  panelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bevPill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20, backgroundColor: 'rgba(11,18,22,0.06)' },
+  bevDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  bevName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   portions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  portion: { height: 64, borderRadius: 18, backgroundColor: 'rgba(11,18,22,0.06)', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
+  portion: { height: 60, borderRadius: 18, backgroundColor: 'rgba(11,18,22,0.06)', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
   portionOn: { backgroundColor: C.ink },
   portionText: { fontFamily: F.semibold, fontSize: 12, color: C.ink },
   addBtn: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 12 },
   addText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
-  subRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 10 },
   subLink: { fontFamily: F.semibold, fontSize: 14, color: C.dot },
   recapLink: { fontFamily: F.semibold, fontSize: 15, marginTop: 12 },
   hint: { fontFamily: F.regular, fontSize: 13, color: C.muted },
