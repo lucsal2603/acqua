@@ -21,7 +21,10 @@
       "package": "com.lucsal2603.sipp"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Sipp",
+      "themeColor": "#F4F8F9"
     },
     "plugins": [
       "expo-router",
@@ -73,7 +76,8 @@
     ],
     "scheme": "sipp",
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/acqua"
     }
   }
 }
