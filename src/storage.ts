@@ -25,8 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
 };
 
-const SETTINGS_KEY = 'acqua.settings.v1';
-const LOG_KEY = 'acqua.log.v1';
+const SETTINGS_KEY = 'sipp.settings.v1';
+const LOG_KEY = 'sipp.log.v1';
 
 /** 33 ml per kg, arrotondato a 50 ml. */
 export function goalFromWeight(kg: number): number {

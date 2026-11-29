@@ -10,7 +10,8 @@ export function OnboardingScreen({ onDone }: { onDone: (weightKg: number) => voi
   return (
     <View style={styles.container}>
       <Text style={styles.drop}>💧</Text>
-      <Text style={styles.title}>Benvenuto!</Text>
+      <Text style={styles.title}>Benvenuto in Sipp</Text>
+      <Text style={styles.tagline}>Un sorso alla volta.</Text>
       <Text style={styles.subtitle}>Quanto pesi? Calcoliamo quanta acqua dovresti bere ogni giorno.</Text>
 
       <View style={styles.card}>
@@ -30,6 +31,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 28, justifyContent: 'center', alignItems: 'center' },
   drop: { fontSize: 72 },
   title: { fontSize: 32, fontWeight: '800', color: C.text, marginTop: 8 },
+  tagline: { fontSize: 16, color: C.primary, fontWeight: '700', marginTop: 4 },
   subtitle: { fontSize: 16, color: C.muted, textAlign: 'center', marginTop: 8, lineHeight: 22 },
   card: {
     backgroundColor: C.card,

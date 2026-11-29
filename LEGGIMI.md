@@ -1,4 +1,6 @@
-# Acqua – Promemoria per bere
+# Sipp 💧
+
+*Sipp* significa "sorso": un sorso alla volta verso il tuo obiettivo.
 
 App per iOS e Android (Expo / React Native) che ti aiuta a bere abbastanza acqua ogni giorno.
 
@@ -18,5 +20,6 @@ App per iOS e Android (Expo / React Native) che ti aiuta a bere abbastanza acqua
 4. Inquadra il QR code con l'app **Expo Go** (le notifiche richiedono una development build: `npx eas-cli@latest build --profile development`)
 
 ## Pubblicarla
-- Cambia `com.tuonome.acqua` in `app.json` con un identificativo tuo
+- Identificativo dell'app: `com.lucsal2603.sipp` (in `app.json`)
+- Nome suggerito sugli store: **Sipp – Promemoria Acqua** (il nome con le parole chiave aiuta a farsi trovare)
 - `npx eas-cli@latest build` e poi `npx eas-cli@latest submit`

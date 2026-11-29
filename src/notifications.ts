@@ -37,7 +37,7 @@ export async function scheduleReminders(s: Settings): Promise<void> {
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('promemoria', {
-      name: 'Promemoria acqua',
+      name: 'Promemoria Sipp',
       importance: AndroidImportance.HIGH,
     });
   }
@@ -45,7 +45,7 @@ export async function scheduleReminders(s: Settings): Promise<void> {
   let i = 0;
   for (let h = s.wakeHour + s.intervalHours; h < s.sleepHour; h += s.intervalHours) {
     await Notifications.scheduleNotificationAsync({
-      content: { title: 'Acqua', body: MESSAGES[i++ % MESSAGES.length] },
+      content: { title: 'Sipp', body: MESSAGES[i++ % MESSAGES.length] },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: h,
