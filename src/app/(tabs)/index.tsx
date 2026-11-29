@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
 import { Backdrop } from '@/components/Backdrop';
@@ -24,11 +24,15 @@ import { C, F } from '@/lib/theme';
 import type { Drink } from '@/lib/model';
 
 const MIN_LEVEL = 0.035;
+const INTRO_RISE = 1500; // ms: né troppo veloce né troppo lento
+const INTRO_DELAY = 150;
+const INTRO_CURVE: [number, number, number, number] = [0.33, 0.05, 0.25, 1];
 
 export default function Today() {
   const { total, goal, stats, settings, addDrink, removeDrink, today, todayDrinks } = useSipp();
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState({ w: 390, h: 844 });
+  const [measured, setMeasured] = useState(false);
   const W = size.w;
   const H = size.h;
   const topLimit = insets.top + 58;
@@ -36,20 +40,29 @@ export default function Today() {
   const pct = goal > 0 ? total / goal : 0;
   const levelFor = (p: number) => H - (H - topLimit) * (MIN_LEVEL + (1 - MIN_LEVEL) * Math.min(Math.max(p, 0), 1));
 
-  // Livello dell'acqua (in px dall'alto)
-  const surface = useSharedValue(levelFor(pct));
+  // Livello dell'acqua (in px dall'alto). Prima della misura resta fuori schermo.
+  const surface = useSharedValue(100_000);
   const first = useRef(true);
   useEffect(() => {
+    if (!measured) return;
     const target = levelFor(pct);
     if (first.current) {
-      // all'apertura l'acqua sale dal fondo
-      surface.value = H;
-      surface.value = withTiming(target, { duration: 1600, easing: ease.out });
       first.current = false;
+      // Apertura: l'acqua sale dal fondo, supera di poco il livello e ricade con un piccolo rimbalzo
+      const rise = H - target;
+      const over = Math.min(Math.max(rise * 0.045, 8), 20, rise * 0.35);
+      surface.value = H;
+      surface.value = withDelay(
+        INTRO_DELAY,
+        withSequence(
+          withTiming(target - over, { duration: INTRO_RISE, easing: Easing.bezier(...INTRO_CURVE) }),
+          withSpring(target, { duration: 1000, dampingRatio: 0.36 })
+        )
+      );
     } else {
       surface.value = withTiming(target, { duration: dur.level, easing: ease.soft });
     }
-  }, [pct, H, topLimit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pct, H, topLimit, measured]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const surfaceNow = useDerivedValue(() => surface.value);
 
@@ -61,7 +74,13 @@ export default function Today() {
   const [undo, setUndo] = useState<Drink | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const shown = useCountUp(total);
+  // all'apertura il numero sale da 0 insieme all'acqua
+  const shown = useCountUp(total, 750, {
+    startFrom: 0,
+    firstDuration: INTRO_RISE,
+    firstDelay: INTRO_DELAY + 30,
+    firstCurve: INTRO_CURVE,
+  });
   const now = useClock();
   const expected = expectedBy(now, goal, settings);
   const pacePct = goal > 0 ? expected / goal : 0;
@@ -159,7 +178,10 @@ export default function Today() {
   return (
     <View
       style={styles.root}
-      onLayout={(e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      onLayout={(e: LayoutChangeEvent) => {
+        setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+        setMeasured(true);
+      }}
     >
       <Backdrop />
       <Water width={W} height={H} surface={surfaceNow} />
