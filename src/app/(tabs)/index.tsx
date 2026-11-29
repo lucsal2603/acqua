@@ -1,13 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Easing, useDerivedValue, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
 import { Backdrop } from '@/components/Backdrop';
 import { Celebration } from '@/components/Celebration';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icons';
-import { Mascot } from '@/components/Mascot';
+import { BubbleBatch, Bubbles, makeBubbleBatch } from '@/components/Effects';
+import { Water } from '@/components/Water';
+import { WaterText } from '@/components/WaterText';
 import { PressableScale } from '@/components/PressableScale';
 import { Toast } from '@/components/Toast';
 import { T } from '@/components/Typo';
@@ -21,6 +24,7 @@ import type { Drink } from '@/lib/model';
 import { todaySips } from '@/lib/plan';
 import { onRecapOpened } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
+import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 
 export default function Today() {
@@ -54,8 +58,36 @@ export default function Today() {
     setPortionKey((list.find((p) => p.ml === nb.serving) ?? list[0]).key);
   };
 
+  // acqua: riempie lo spazio tra la settimana (pieno) e la lastra dei controlli (vuoto)
+  const [topLimit, setTopLimit] = useState(insets.top + 130);
+  const [panelTop, setPanelTop] = useState(H - 360);
+  const [measured, setMeasured] = useState(false);
+  const levelFor = (p: number) => panelTop - (panelTop - topLimit) * (0.02 + 0.98 * Math.min(Math.max(p, 0), 1));
+  const surface = useSharedValue(100_000);
+  const surfaceNow = useDerivedValue(() => surface.value);
+  const first = useRef(true);
+  useEffect(() => {
+    if (!measured) return;
+    const target = levelFor(pct);
+    if (first.current) {
+      // apertura: sale dal fondo, supera appena il livello e si assesta
+      first.current = false;
+      const over = Math.min(Math.max((H - target) * 0.04, 8), 18);
+      surface.set(H);
+      surface.set(withDelay(
+        150,
+        withSequence(
+          withTiming(target - over, { duration: 1500, easing: Easing.bezier(0.33, 0.05, 0.25, 1) }),
+          withSpring(target, { duration: 900, dampingRatio: 0.4 })
+        )
+      ));
+    } else {
+      surface.set(withTiming(target, { duration: dur.level, easing: ease.soft }));
+    }
+  }, [pct, measured, topLimit, panelTop, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [bubbles, setBubbles] = useState<BubbleBatch[]>([]);
+
   // effetti
-  const [float, setFloat] = useState({ n: 0, text: '' });
   const [celebrate, setCelebrate] = useState(false);
   const [undo, setUndo] = useState<(Drink & { phrase: string }) | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,9 +98,13 @@ export default function Today() {
     const volume = Math.max(10, Math.round(portion.ml * fraction));
     const gained = hydration(volume, kind);
     const d = addDrink(volume, kind);
-    setFloat({ n: ++seq.current, text: '' });
+    const id = ++seq.current;
+    const batch = makeBubbleBatch(id, W * (0.2 + 0.6 * ((id * 37) % 10) / 10), panelTop - levelFor(pct));
+    setBubbles((x) => [...x, batch]);
+    setTimeout(() => setBubbles((x) => x.filter((z) => z.id !== id)), 2600);
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (before < goal && before + gained >= goal) {
-      setTimeout(() => setCelebrate(true), 700);
+      setTimeout(() => setCelebrate(true), 900);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     setUndo({ ...d, phrase: fraction < 1 ? `un po’ ${kind === 'acqua' ? 'd’acqua' : `di ${b.label.toLowerCase()}`}` : portionPhrase(portion, b) });
@@ -87,7 +123,6 @@ export default function Today() {
     updateSettings({ recapDone: today });
     setRecap(false);
     if (drinks.length) {
-      setFloat({ n: ++seq.current, text: '' });
       if (before < goal && before + gained >= goal) setTimeout(() => setCelebrate(true), 800);
     }
   };
@@ -96,15 +131,20 @@ export default function Today() {
   const showRecapLink = evening && settings.recapDone !== today;
 
   const title = reached ? 'Ben fatto!' : total === 0 ? 'Buongiorno!' : pct < 0.5 ? 'Continua così!' : 'Ci sei quasi!';
-  const mascotSize = Math.min(W * 0.44, H * 0.24, 200);
-  const hour = now.getHours();
-  const night = hour >= settings.sleepHour || hour < settings.wakeHour;
   const goalGlasses = Math.round(goal / GLASS_ML);
   const bottomSpace = insets.bottom + TAB_BAR_SPACE;
 
   return (
-    <View style={styles.root} onLayout={(e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View
+      style={styles.root}
+      onLayout={(e: LayoutChangeEvent) => {
+        setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+        setMeasured(true);
+      }}
+    >
       <Backdrop />
+      <Water width={W} height={H} surface={surfaceNow} />
+      <Bubbles batches={bubbles} bottomY={panelTop - 6} />
 
       <View style={{ flex: 1, paddingTop: insets.top + 14, paddingHorizontal: 20, paddingBottom: bottomSpace }}>
         {/* intestazione */}
@@ -121,47 +161,55 @@ export default function Today() {
         </View>
 
         {/* settimana */}
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: 18 }} onLayout={(e: LayoutChangeEvent) => setTopLimit(e.nativeEvent.layout.y + e.nativeEvent.layout.height + 14)}>
           <WeekStrip log={log} today={today} goalToday={goal} totalToday={total} />
         </View>
 
-        {/* mascotte e progresso, centrati nello spazio libero */}
+        {/* progresso: testo grande, diventa bianco quando l'acqua lo copre */}
         <View style={styles.heroArea}>
-        <View style={styles.hero}>
-          <Mascot progress={pct} size={mascotSize} bump={float.n} night={night} />
-          <View style={styles.heroText}>
-            <T style={styles.title}>{title}</T>
-            <T style={styles.drunk}>Oggi hai bevuto</T>
-            <View style={styles.amountRow}>
-              <T variant="number" size={34}>
-                {glasses(shown)}
-              </T>
-              <T style={styles.goalText}>
-                {' '}
-                su {goalGlasses} bicchieri
-              </T>
-            </View>
-            {!reached && nextSip ? <T style={styles.next}>Prossimo bicchiere alle {hhmm(nextSip)}</T> : null}
-            {!reached && !nextSip && total > 0 ? <T style={styles.next}>Ne mancano {glasses(left)}</T> : null}
-            {showRecapLink ? (
-              <Pressable onPress={() => setRecap(true)} hitSlop={8} accessibilityLabel="Fai il riepilogo di oggi">
-                <T style={styles.recapLink}>Fai il riepilogo di oggi →</T>
-              </Pressable>
-            ) : null}
-            {caffeine >= caffeineMax * 0.75 ? (
-              <T style={[styles.next, { color: caffeine > caffeineMax ? C.danger : C.flame }]}>
-                Caffeina {caffeine} / {caffeineMax} mg
-              </T>
-            ) : null}
+          <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.title}>
+            {title}
+          </WaterText>
+          <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.drunk}>
+            Oggi hai bevuto
+          </WaterText>
+          <View style={styles.amountRow}>
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={[styles.big, { fontSize: Math.min(W * 0.3, 120) }]}>
+              {glasses(shown)}
+            </WaterText>
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.goalText}>
+              su {goalGlasses} bicchieri
+            </WaterText>
           </View>
-        </View>
+          {!reached && nextSip ? (
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.next}>
+              Prossimo bicchiere alle {hhmm(nextSip)}
+            </WaterText>
+          ) : null}
+          {!reached && !nextSip && total > 0 ? (
+            <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.next}>
+              Ne mancano {glasses(left)}
+            </WaterText>
+          ) : null}
+          {showRecapLink ? (
+            <Pressable onPress={() => setRecap(true)} hitSlop={8} accessibilityLabel="Fai il riepilogo di oggi">
+              <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.recapLink}>
+                Fai il riepilogo di oggi →
+              </WaterText>
+            </Pressable>
+          ) : null}
+          {caffeine >= caffeineMax * 0.75 ? (
+            <WaterText surface={surfaceNow} offsetY={0} dry={caffeine > caffeineMax ? C.danger : C.flame} wet={C.white} style={styles.next}>
+              Caffeina {caffeine} / {caffeineMax} mg
+            </WaterText>
+          ) : null}
         </View>
 
-        {/* scegli e aggiungi */}
-        <View>
+        {/* scegli e aggiungi, su una lastra di vetro sempre leggibile */}
+        <Glass radius={30} style={styles.panel} onLayout={(e: LayoutChangeEvent) => setPanelTop(e.nativeEvent.layout.y)}>
 
         <T style={styles.section}>Cosa bevi</T>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginHorizontal: -20 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginHorizontal: -16 }}>
           {BEVERAGES.map((x) => {
             const on = x.key === kind;
             return (
@@ -203,7 +251,7 @@ export default function Today() {
           </Pressable>
           {kind !== 'acqua' && caffeineOf(portion.ml, kind) ? <T style={styles.hint}>· caffeina {caffeineOf(portion.ml, kind)} mg</T> : null}
         </View>
-        </View>
+        </Glass>
       </View>
 
 
@@ -250,16 +298,16 @@ const styles = StyleSheet.create({
   date: { fontFamily: F.semibold, fontSize: 17, color: C.ink },
   dateRest: { fontFamily: F.regular, fontSize: 17, color: C.inkSoft },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },
-  heroArea: { flex: 1, justifyContent: 'center', minHeight: 180 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  heroText: { flex: 1 },
-  title: { fontFamily: F.bold, fontSize: 26, color: C.dot, letterSpacing: -0.5 },
-  drunk: { fontFamily: F.medium, fontSize: 16, color: C.inkSoft, marginTop: 4 },
-  amountRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 10 },
-  goalText: { fontFamily: F.medium, fontSize: 16, color: C.inkSoft, marginBottom: 4 },
-  next: { fontFamily: F.regular, fontSize: 14, color: C.inkSoft, marginTop: 8 },
+  heroArea: { flex: 1, justifyContent: 'center', paddingVertical: 12 },
+  title: { fontFamily: F.bold, fontSize: 28, letterSpacing: -0.6 },
+  drunk: { fontFamily: F.medium, fontSize: 17, marginTop: 4 },
+  amountRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 },
+  big: { fontFamily: F.heavy, letterSpacing: -4, includeFontPadding: false },
+  goalText: { fontFamily: F.semibold, fontSize: 20, marginLeft: 10, marginBottom: 18 },
+  next: { fontFamily: F.regular, fontSize: 16, marginTop: 4 },
+  panel: { padding: 16, paddingTop: 14 },
   section: { fontFamily: F.semibold, fontSize: 18, color: C.ink, letterSpacing: -0.2 },
-  chips: { paddingHorizontal: 20, gap: 4, paddingTop: 12, paddingBottom: 4 },
+  chips: { paddingHorizontal: 16, gap: 4, paddingTop: 10, paddingBottom: 2 },
   chipWrap: { alignItems: 'center', width: 66 },
   chip: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   chipLabel: { fontFamily: F.medium, fontSize: 11, color: C.muted, marginTop: 6 },
@@ -271,7 +319,7 @@ const styles = StyleSheet.create({
   addText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
   subRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 10 },
   subLink: { fontFamily: F.semibold, fontSize: 14, color: C.dot },
-  recapLink: { fontFamily: F.semibold, fontSize: 14, color: C.dot, marginTop: 10 },
+  recapLink: { fontFamily: F.semibold, fontSize: 15, marginTop: 12 },
   hint: { fontFamily: F.regular, fontSize: 13, color: C.muted },
   toastIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
   undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
