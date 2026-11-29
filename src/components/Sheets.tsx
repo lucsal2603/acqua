@@ -3,7 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Beverage, Portion } from '@/lib/drinks';
+import { Beverage, bevArt, Portion, portionArt } from '@/lib/drinks';
+import { DrinkArt } from './DrinkArt';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 import { Glass } from './Glass';
@@ -214,7 +215,7 @@ export function RecapSheet({
           return (
             <View key={p.key} style={styles.recapRow}>
               <View style={styles.recapIcon}>
-                <Icon name={p.icon} size={22} color={C.dot} stroke={1.7} />
+                <DrinkArt name={portionArt('acqua', p.key)} size={32} />
               </View>
               <T variant="headline" size={16} style={{ flex: 1 }}>
                 {p.key === 'bicchiere' ? 'bevuto un bicchiere' : `finito una ${p.label.toLowerCase()}`}
@@ -254,7 +255,8 @@ export function RecapSheet({
 const styles = StyleSheet.create({
   bevGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, marginTop: 6, marginBottom: 6 },
   bevCell: { width: '25%' },
-  bevBubble: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+  bevBubble: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,18,22,0.04)', borderWidth: 2, borderColor: 'transparent' },
+  bevBubbleOn: { backgroundColor: C.white, borderColor: C.dot },
   bevLabel: { fontFamily: F.medium, fontSize: 12, color: C.inkSoft, marginTop: 6 },
   backdrop: { backgroundColor: 'rgba(11,18,22,0.28)' },
   panelWrap: { position: 'absolute', left: 10, right: 10 },
@@ -276,7 +278,7 @@ const styles = StyleSheet.create({
   primary: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
   primaryText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
   recapRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  recapIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  recapIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(10,149,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   round: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(10,149,255,0.12)', alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -314,8 +316,8 @@ export function BeverageSheet({
           return (
             <PressableScale key={x.key} outerStyle={styles.bevCell} onPress={() => onPick(x.key)} scaleTo={0.9} accessibilityLabel={x.label}>
               <View style={{ alignItems: 'center' }}>
-                <View style={[styles.bevBubble, { backgroundColor: on ? x.tint : `${x.tint}1A` }]}>
-                  <Icon name={x.icon} size={26} color={on ? C.white : x.tint} stroke={1.7} />
+                <View style={[styles.bevBubble, on && styles.bevBubbleOn]}>
+                  <DrinkArt name={bevArt(x.key)} size={46} />
                 </View>
                 <T style={[styles.bevLabel, on && { color: C.ink, fontFamily: F.semibold }]} numberOfLines={1}>
                   {x.label}

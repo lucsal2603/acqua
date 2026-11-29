@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
 import { Backdrop } from '@/components/Backdrop';
 import { Celebration } from '@/components/Celebration';
+import { DrinkArt } from '@/components/DrinkArt';
 import { Glass } from '@/components/Glass';
 import { Icon } from '@/components/Icons';
 import { BubbleBatch, Bubbles, makeBubbleBatch } from '@/components/Effects';
@@ -17,7 +18,7 @@ import { T } from '@/components/Typo';
 import { useClock } from '@/components/useClock';
 import { useCountUp } from '@/components/useCountUp';
 import { WeekStrip } from '@/components/WeekStrip';
-import { BEVERAGES, bev, caffeineOf, DrinkKind, finishLabel, GLASS_ML, glasses, hydration, portionPhrase, waterPortions } from '@/lib/drinks';
+import { BEVERAGES, bev, bevArt, caffeineOf, drinkArt, portionArt, DrinkKind, finishLabel, GLASS_ML, glasses, hydration, portionPhrase, waterPortions } from '@/lib/drinks';
 import { BeverageSheet, PartialSheet, RecapSheet } from '@/components/Sheets';
 import { dayLong, hhmm, monthName } from '@/lib/format';
 import type { Drink } from '@/lib/model';
@@ -202,7 +203,7 @@ export default function Today() {
           {showRecapLink ? (
             <Pressable onPress={() => setRecap(true)} hitSlop={8} accessibilityLabel="Fai il riepilogo di oggi">
               <WaterText surface={surfaceNow} offsetY={0} dry={C.dot} wet={C.white} style={styles.recapLink}>
-                Fai il riepilogo di oggi →
+                Fai il riepilogo di oggi
               </WaterText>
             </Pressable>
           ) : null}
@@ -219,9 +220,7 @@ export default function Today() {
         <View style={styles.panelTop}>
           <PressableScale onPress={() => setPicker(true)} scaleTo={0.95} accessibilityLabel={`Bevanda: ${b.label}. Cambia`}>
             <View style={styles.bevPill}>
-              <View style={[styles.bevDot, { backgroundColor: kind === 'acqua' ? C.dot : b.tint }]}>
-                <Icon name={b.icon} size={16} color={C.white} stroke={1.9} />
-              </View>
+              <DrinkArt name={bevArt(kind)} size={32} />
               <T style={styles.bevName}>{b.label}</T>
               <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
             </View>
@@ -236,8 +235,8 @@ export default function Today() {
             return (
               <PressableScale key={p.key} outerStyle={{ flex: 1 }} onPress={() => setPortionKey(p.key)} scaleTo={0.95} haptic="light" accessibilityLabel={p.label}>
                 <View style={[styles.portion, on && styles.portionOn]}>
-                  <Icon name={p.icon} size={22} color={on ? C.white : C.inkSoft} stroke={1.7} fill={p.icon === 'drop' && on ? C.white : undefined} />
-                  <T style={[styles.portionText, on && { color: C.white }]} numberOfLines={1}>
+                  <DrinkArt name={portionArt(kind, p.key)} size={34} />
+                  <T style={[styles.portionText, on && { color: C.dot }]} numberOfLines={1}>
                     {p.label}
                   </T>
                 </View>
@@ -258,9 +257,7 @@ export default function Today() {
 
 
       <Toast show={!!undo}>
-        <View style={[styles.toastIcon, undo?.kind ? { backgroundColor: bev(undo.kind).tint } : null]}>
-          <Icon name={undo ? bev(undo.kind).icon : 'drop'} size={18} color={C.white} stroke={1.8} />
-        </View>
+        <View style={styles.toastIcon}>{undo ? <DrinkArt name={drinkArt(undo.ml, undo.kind)} size={30} /> : null}</View>
         <T variant="headline" size={16}>
           {undo ? `+ ${undo.phrase}` : ''}
         </T>
@@ -320,19 +317,19 @@ const styles = StyleSheet.create({
   next: { fontFamily: F.regular, fontSize: 16, marginTop: 4 },
   panel: { padding: 16, paddingTop: 14 },
   panelTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bevPill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 5, paddingRight: 12, borderRadius: 20, backgroundColor: 'rgba(11,18,22,0.06)' },
+  bevPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingLeft: 6, paddingRight: 12, borderRadius: 21, backgroundColor: 'rgba(11,18,22,0.06)' },
   bevDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   bevName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   portions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  portion: { height: 60, borderRadius: 18, backgroundColor: 'rgba(11,18,22,0.06)', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
-  portionOn: { backgroundColor: C.ink },
+  portion: { height: 70, borderRadius: 20, backgroundColor: 'rgba(11,18,22,0.05)', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4, borderWidth: 2, borderColor: 'transparent' },
+  portionOn: { backgroundColor: C.white, borderColor: C.dot },
   portionText: { fontFamily: F.semibold, fontSize: 12, color: C.ink },
   addBtn: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 12 },
   addText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
   subLink: { fontFamily: F.semibold, fontSize: 14, color: C.dot },
   recapLink: { fontFamily: F.semibold, fontSize: 15, marginTop: 12 },
   hint: { fontFamily: F.regular, fontSize: 13, color: C.muted },
-  toastIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  toastIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   undoText: { color: C.white, fontFamily: F.semibold, fontSize: 14 },
 });

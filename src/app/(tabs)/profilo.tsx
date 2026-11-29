@@ -11,7 +11,8 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
-import { BEVERAGES, caffeineLimit } from '@/lib/drinks';
+import { BEVERAGES, bevArt, caffeineLimit, portionArt } from '@/lib/drinks';
+import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
 import { ACTIVITIES, NEEDS } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
@@ -113,7 +114,7 @@ export default function Profilo() {
             {CONTAINER_OPTIONS.map((c, i) => (
               <View key={c.key} style={[styles.contRow, i > 0 && styles.contBorder]}>
                 <View style={styles.contHead}>
-                  <Icon name={c.icon} size={20} color={C.dot} stroke={1.7} />
+                  <DrinkArt name={portionArt('acqua', c.key)} size={30} />
                   <T variant="headline" size={16}>
                     {c.label}
                   </T>
@@ -201,8 +202,8 @@ export default function Profilo() {
             </View>
             {BEVERAGES.map((b) => (
               <View key={b.key} style={styles.bevRow}>
-                <View style={[styles.bevIcon, { backgroundColor: `${b.tint}1A` }]}>
-                  <Icon name={b.icon} size={17} color={b.tint} stroke={1.7} />
+                <View style={styles.bevIcon}>
+                  <DrinkArt name={bevArt(b.key)} size={30} />
                 </View>
                 <T variant="body" size={15} color={C.ink} style={{ flex: 1 }}>
                   {b.label}
@@ -325,7 +326,7 @@ const styles = StyleSheet.create({
   contChipText: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
   bevHead: { flexDirection: 'row', paddingTop: 14, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
   bevRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
-  bevIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  bevIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   bevCol: { width: 72, textAlign: 'right' },
   reset: { fontFamily: F.semibold, fontSize: 15, color: C.danger },
 });

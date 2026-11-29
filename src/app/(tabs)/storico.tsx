@@ -14,11 +14,11 @@ import { Reveal } from '@/components/Reveal';
 import { Toast } from '@/components/Toast';
 import { T } from '@/components/Typo';
 import { addDays, dayKey, fromKey, startOfWeek } from '@/lib/dates';
-import { iconFor } from '@/lib/drinkIcon';
 import { dayLong, hhmm, liters, ml, monthName } from '@/lib/format';
 import type { Drink, Log } from '@/lib/model';
 import { caffeineOfDay, sumDay, waterOfDay } from '@/lib/model';
-import { bev, hydration } from '@/lib/drinks';
+import { bev, drinkArt, hydration } from '@/lib/drinks';
+import { DrinkArt } from '@/components/DrinkArt';
 import { dur, ease, stagger } from '@/lib/motion';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
@@ -263,8 +263,8 @@ function DayView() {
             <Glass radius={24} style={{ paddingHorizontal: 18 }}>
               {[...drinks].reverse().map((d, i) => (
                 <View key={d.t} style={[styles.entry, i > 0 && styles.entryBorder]}>
-                  <View style={[styles.entryIcon, d.kind ? { backgroundColor: `${bev(d.kind).tint}1A` } : null]}>
-                    <Icon name={d.kind ? bev(d.kind).icon : iconFor(d.ml)} size={20} color={d.kind ? bev(d.kind).tint : C.azureDeep} stroke={1.7} />
+                  <View style={styles.entryIcon}>
+                    <DrinkArt name={drinkArt(d.ml, d.kind)} size={32} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <T variant="headline" size={17}>

@@ -1,3 +1,4 @@
+import type { ArtName } from '@/components/DrinkArt';
 import type { IconName } from '@/components/Icons';
 
 export type DrinkKind = 'acqua' | 'espresso' | 'lungo' | 'cappuccino' | 'te' | 'latte' | 'succo' | 'cola';
@@ -103,3 +104,39 @@ export function portionPhrase(p: Portion, b: Beverage): string {
 /** Limite giornaliero indicativo (EFSA): 400 mg per gli adulti, 200 mg in gravidanza o allattamento. */
 export const caffeineLimit = (needs: { gravidanza: boolean; allattamento: boolean }) =>
   needs.gravidanza || needs.allattamento ? 200 : 400;
+
+/* ---------- illustrazioni ---------- */
+
+const BEV_ART: Record<DrinkKind, ArtName> = {
+  acqua: 'glass',
+  espresso: 'espresso',
+  lungo: 'mug',
+  cappuccino: 'cappuccino',
+  te: 'tea',
+  latte: 'milk',
+  succo: 'juice',
+  cola: 'can',
+};
+
+export const bevArt = (k?: DrinkKind): ArtName => BEV_ART[k ?? 'acqua'];
+
+export function portionArt(k: DrinkKind, portionKey: string): ArtName {
+  const map: Record<string, ArtName> = {
+    'acqua:bicchiere': 'glass',
+    'acqua:bottiglietta': 'bottle',
+    'acqua:borraccia': 'flask',
+    'espresso:doppio': 'doppio',
+    'latte:bicchiere': 'milkGlass',
+    'latte:tazza': 'mug',
+    'succo:brick': 'brick',
+    'cola:bottiglietta': 'colaBottle',
+  };
+  return map[`${k}:${portionKey}`] ?? bevArt(k);
+}
+
+/** Illustrazione di un sorso registrato (per l'acqua si deduce dal volume). */
+export function drinkArt(ml: number, k?: DrinkKind): ArtName {
+  if (!k || k === 'acqua') return ml <= 300 ? 'glass' : ml <= 600 ? 'bottle' : 'flask';
+  if (k === 'espresso' && ml >= 60) return 'doppio';
+  return bevArt(k);
+}
