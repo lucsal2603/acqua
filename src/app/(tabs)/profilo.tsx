@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +17,7 @@ import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
 import { ACTIVITIES, NEEDS } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
-import { askNotificationPermission } from '@/lib/reminders';
+import { askNotificationPermission, sendTestNotification, TestResult } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
@@ -34,6 +35,19 @@ export default function Profilo() {
   const shownGoal = useCountUp(goal, 600);
   const manual = s.manualGoal != null;
   const plan = sipPlan(goal, s);
+  const [test, setTest] = useState<TestResult | 'sending' | null>(null);
+  const runTest = async () => {
+    setTest('sending');
+    const r = await sendTestNotification();
+    setTest(r);
+    if (r === 'ok') updateSettings({ reminders: true }); // riprogramma i promemoria con il permesso appena dato
+  };
+  const testMessage: Record<TestResult, string> = {
+    ok: 'Inviata. Se non la vedi, controlla che le notifiche di Sipp siano attive nelle impostazioni del telefono.',
+    denied: 'Le notifiche sono bloccate. Attivale per Sipp nelle impostazioni del telefono (o del browser) e riprova.',
+    'ios-home': 'Su iPhone le notifiche del sito funzionano solo dalla Home: tocca Condividi, poi “Aggiungi alla schermata Home”, apri Sipp da lì e riprova.',
+    unsupported: 'Questo browser non supporta le notifiche. Prova con Chrome o con l’app installata.',
+  };
 
   const confirmReset = () => {
     const go = () => resetAll();
@@ -168,6 +182,14 @@ export default function Profilo() {
                   updateSettings({ reminders: v });
                 }}
               />
+            </Row>
+            <Row title="Notifica di prova" hint={test && test !== 'sending' ? testMessage[test] : 'Controlla che i promemoria ti arrivino.'}>
+              <PressableScale onPress={runTest} scaleTo={0.94} accessibilityLabel="Invia una notifica di prova">
+                <View style={styles.testBtn}>
+                  <Icon name="bell" size={16} color={C.white} />
+                  <T style={styles.testText}>{test === 'sending' ? 'Invio…' : 'Invia'}</T>
+                </View>
+              </PressableScale>
             </Row>
             <Row title="Sveglia">
               <Stepper value={s.wakeHour} onChange={(v) => updateSettings({ wakeHour: v })} step={1} min={4} max={s.sleepHour - 6} format={hour} />
@@ -317,6 +339,8 @@ const styles = StyleSheet.create({
   wSub: { fontFamily: F.semibold, fontSize: 10, color: 'rgba(255,255,255,0.85)' },
   wTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 6, overflow: 'hidden' },
   wFill: { height: 4, borderRadius: 2, backgroundColor: C.white },
+  testBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: C.dot },
+  testText: { fontFamily: F.semibold, fontSize: 14, color: C.white },
   contRow: { paddingVertical: 14, gap: 10 },
   contBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
   contHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
