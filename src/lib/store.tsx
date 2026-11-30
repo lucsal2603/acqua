@@ -156,6 +156,9 @@ export function SippProvider({ children }: { children: ReactNode }) {
       setUnlocked(unlockedRef.current);
       // al primo caricamento i traguardi già maturati si sbloccano in silenzio
       const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks())];
+      // l'obiettivo di oggi segue sempre il calcolo attuale (i giorni passati restano com'erano)
+      const tk = dayKey();
+      if (lg[tk] && lg[tk].goal !== goalOf(st)) lg[tk] = { ...lg[tk], goal: goalOf(st) };
       commitLog(insertDrinks(lg, external, goalOf(st)), false);
       setReady(true);
     })();

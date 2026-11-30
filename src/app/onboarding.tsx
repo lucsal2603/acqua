@@ -16,7 +16,7 @@ import { useRepeatPress } from '@/components/useRepeatPress';
 import { Water } from '@/components/Water';
 import { capacityLabel, SIZES } from '@/components/ContainerForm';
 import { DrinkArt } from '@/components/DrinkArt';
-import { Activity, ACTIVITIES, computeGoal, Needs, NEEDS, RESTRICTION_NOTE, Sex, SEXES } from '@/lib/goal';
+import { computeGoal, Needs, NEEDS, RESTRICTION_NOTE, Sex, SEXES, sweatLimitKg } from '@/lib/goal';
 import { glassPhrase } from '@/lib/drinks';
 import { blankContainer, Container, DEFAULT_SETTINGS, DrinkStyle, QuickKey, VESSEL_ART } from '@/lib/model';
 import { dur, ease, stagger } from '@/lib/motion';
@@ -25,10 +25,10 @@ import { askNotificationPermission } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
-type Step = 'welcome' | 'style' | 'containers' | 'weight' | 'profile' | 'manual' | 'activity' | 'needs' | 'calc' | 'goal';
+type Step = 'welcome' | 'style' | 'containers' | 'profile' | 'manual' | 'needs' | 'weight' | 'calc' | 'goal';
 
 /** Livello dell'acqua per passo: sale un poco a ogni domanda, riempie lo schermo durante il calcolo. */
-const LEVELS: Record<Step, number> = { welcome: 0.2, style: 0.26, containers: 0.32, weight: 0.36, profile: 0.4, manual: 0.44, activity: 0.44, needs: 0.5, calc: 1.06, goal: 0.22 };
+const LEVELS: Record<Step, number> = { welcome: 0.2, style: 0.26, containers: 0.32, profile: 0.38, manual: 0.44, needs: 0.44, weight: 0.5, calc: 1.06, goal: 0.22 };
 const STEP_DELAY = 200; // l'acqua parte poco dopo il cambio di contenuto
 
 const STYLES: { key: DrinkStyle; label: string; hint: string; art: 'glass' | 'bottle' | 'flask' | 'waterMug' }[] = [
@@ -63,20 +63,19 @@ export default function Onboarding() {
   const [weight, setWeight] = useState(70);
   const [weightGiven, setWeightGiven] = useState(true);
   const [manual, setManual] = useState<number | null>(null);
-  const [activity, setActivity] = useState<Activity>('leggero');
   const [needs, setNeeds] = useState<Needs>({ caldo: false, gravidanza: false, allattamento: false });
   const [size, setSize] = useState({ w: 390, h: 844 });
-  const computed = computeGoal({ sex, weightKg: weightGiven ? weight : null, activity, needs });
+  const computed = computeGoal({ sex, needs });
   const goalMl = manual ?? computed.total;
 
   const flow: Step[] = [
     'welcome',
     'style',
     ...(drafts.length ? (['containers'] as Step[]) : []),
-    'weight',
-    // senza peso si chiede il profilo per la base EFSA
-    ...(weightGiven ? [] : (['profile'] as Step[])),
-    ...(manual !== null ? (['manual'] as Step[]) : (['activity', 'needs', 'calc'] as Step[])),
+    'profile',
+    ...(manual !== null
+      ? (['manual'] as Step[])
+      : ([...(sex !== 'uomo' ? ['needs'] : []), 'weight', 'calc'] as Step[])),
     'goal',
   ];
   const questions: Step[] = flow.filter((x) => x !== 'welcome' && x !== 'calc' && x !== 'goal');
@@ -113,24 +112,24 @@ export default function Onboarding() {
       // i contenitori proposti seguono le risposte (quelli già modificati restano)
       const fresh = draftsFor(style).map((d) => drafts.find((x) => x.type === d.type) ?? d);
       setDrafts(fresh);
-      go(fresh.length ? 'containers' : 'weight');
+      go(fresh.length ? 'containers' : 'profile');
       return;
     }
     if (step === 'weight') {
       setWeightGiven(true);
-      go(manual !== null ? 'manual' : 'activity');
+      go('calc');
       return;
     }
     go(flow[flow.indexOf(step) + 1] ?? 'goal');
   };
   const skipWeight = () => {
     setWeightGiven(false);
-    go('profile');
+    go('calc');
   };
   const back = () => {
     if (step === 'manual') {
       setManual(null);
-      go(weightGiven ? 'weight' : 'profile');
+      go('profile');
       return;
     }
     go(flow[flow.indexOf(step) - 1] ?? 'welcome');
@@ -151,7 +150,6 @@ export default function Onboarding() {
       sex,
       weightKg: weight,
       weightGiven,
-      activity,
       needs,
       reminders,
       manualGoal: manual,
@@ -307,7 +305,7 @@ export default function Onboarding() {
             </Reveal>
             <Reveal delay={stagger * 2}>
               <T variant="body" style={{ marginTop: 10, lineHeight: 22 }}>
-                Facoltativo. Serve solo a stimare l’obiettivo e resta sul tuo telefono.
+                Facoltativo, e non cambia l’obiettivo. Serve per i giorni di sport o di caldo: ti diciamo quanto peso puoi perdere sudando prima di dover reintegrare.
               </T>
             </Reveal>
             <Reveal delay={stagger * 3} style={styles.weightRow}>
@@ -324,7 +322,7 @@ export default function Onboarding() {
             </Reveal>
             <Reveal delay={stagger * 4}>
               <T variant="body" size={13} color={C.muted} style={{ textAlign: 'center', marginTop: 16 }}>
-                Tieni premuto per scorrere più veloce.
+                Per te: al massimo {String(sweatLimitKg(weight)).replace('.', ',')} kg persi durante l’attività (2% del peso, ACSM).
               </T>
             </Reveal>
             <Reveal delay={stagger * 5} style={{ alignItems: 'center', marginTop: 18 }}>
@@ -339,12 +337,12 @@ export default function Onboarding() {
           <>
             <Reveal delay={stagger}>
               <T variant="title" size={40} style={{ lineHeight: 44 }} dot>
-                Per chi calcoliamo
+                Per chi è l’obiettivo
               </T>
             </Reveal>
             <Reveal delay={stagger * 2}>
               <T variant="body" style={{ marginTop: 10, lineHeight: 22 }}>
-                Senza il peso partiamo dalle raccomandazioni europee (EFSA), diverse per donne e uomini.
+                Usiamo i valori di riferimento europei (EFSA), che sono diversi per donne e uomini.
               </T>
             </Reveal>
             <View style={{ marginTop: 20, gap: 10 }}>
@@ -417,44 +415,6 @@ export default function Onboarding() {
           </>
         )}
 
-        {step === 'activity' && (
-          <>
-            <Reveal delay={stagger}>
-              <T variant="title" size={44} style={{ lineHeight: 48 }} dot>
-                Livello di attività
-              </T>
-            </Reveal>
-            <Reveal delay={stagger * 2}>
-              <T variant="body" style={{ marginTop: 10 }}>
-                Considera una settimana tipo.
-              </T>
-            </Reveal>
-            <View style={{ marginTop: 22, gap: 10 }}>
-              {ACTIVITIES.map((a, i) => {
-                const on = activity === a.key;
-                return (
-                  <Reveal key={a.key} delay={stagger * (3 + i)}>
-                    <PressableScale onPress={() => setActivity(a.key)} scaleTo={0.97}>
-                      <Glass radius={22} style={styles.option}>
-                        {on ? <View style={styles.optionOn} /> : null}
-                        <View style={{ flex: 1 }}>
-                          <T variant="headline" size={17} color={on ? C.white : C.ink}>
-                            {a.label}
-                          </T>
-                          <T variant="body" size={13} color={on ? 'rgba(255,255,255,0.7)' : C.muted}>
-                            {a.hint}
-                          </T>
-                        </View>
-                        <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>
-                      </Glass>
-                    </PressableScale>
-                  </Reveal>
-                );
-              })}
-            </View>
-          </>
-        )}
-
         {step === 'needs' && (
           <>
             <Reveal delay={stagger}>
@@ -464,7 +424,7 @@ export default function Onboarding() {
             </Reveal>
             <Reveal delay={stagger * 2}>
               <T variant="body" style={{ marginTop: 10 }}>
-                Facoltativo. Ognuna aumenta un po’ l’obiettivo.
+                Facoltativo. Valori EFSA, già inclusi nell’obiettivo se le attivi.
               </T>
             </Reveal>
             <Reveal delay={stagger * 3} style={{ marginTop: 22 }}>
@@ -498,7 +458,7 @@ export default function Onboarding() {
           </View>
         )}
 
-        {step === 'goal' && <GoalReveal goal={goalMl} manual={manual !== null} fromWeight={computed.baseFrom === 'peso'} glasses={plan.count} interval={formatInterval(plan.intervalMin)} />}
+        {step === 'goal' && <GoalReveal goal={goalMl} manual={manual !== null} glasses={plan.count} interval={formatInterval(plan.intervalMin)} />}
       </Animated.View>
 
       {/* azioni */}
@@ -516,7 +476,7 @@ export default function Onboarding() {
               <PressableScale outerStyle={{ flex: 1 }} onPress={forward} haptic="medium">
                 <View style={styles.primary}>
                   <T style={styles.primaryText}>
-                    {step === 'welcome' ? 'Inizia' : step === 'needs' ? 'Calcola il mio obiettivo' : step === 'style' && !style.length ? 'Salta' : 'Continua'}
+                    {step === 'welcome' ? 'Inizia' : step === 'weight' ? 'Calcola il mio obiettivo' : step === 'style' && !style.length ? 'Salta' : 'Continua'}
                   </T>
                 </View>
               </PressableScale>
@@ -541,7 +501,7 @@ export default function Onboarding() {
 }
 
 /** Obiettivo raccontato in bottiglie da 1 litro, con l'invito ai promemoria. */
-function GoalReveal({ goal, manual, fromWeight, glasses, interval }: { goal: number; manual: boolean; fromWeight: boolean; glasses: number; interval: string }) {
+function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual: boolean; glasses: number; interval: string }) {
   const shown = useCountUp(goal / 1000, 1200, { startFrom: 0, firstDuration: 1200, firstDelay: 200 });
   const bottles = Math.ceil(goal / 1000 - 0.04);
   return (
@@ -564,9 +524,7 @@ function GoalReveal({ goal, manual, fromWeight, glasses, interval }: { goal: num
         <T variant="body" size={13} color={C.inkSoft} style={{ marginTop: 8, lineHeight: 18 }}>
           {manual
             ? 'Scelto da te. Lo cambi quando vuoi dal Profilo.'
-            : fromWeight
-              ? 'Una stima per adulti sani: 30 ml per kg di peso, una regola pratica. Lo cambi quando vuoi dal Profilo.'
-              : 'Una stima per adulti sani, basata sulle raccomandazioni EFSA. Lo cambi quando vuoi dal Profilo.'}
+            : 'Valore di riferimento EFSA per adulti sani, con clima e attività moderati. Nei giorni di sport o di caldo ti serve di più: nel Profilo trovi come regolarti.'}
         </T>
       </Reveal>
       <Reveal delay={1300} style={{ marginTop: 24 }}>

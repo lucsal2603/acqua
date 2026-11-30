@@ -9,7 +9,7 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4). Prova nel browser: http
 ## Funzionalità
 
 - **Come bevi?** L'onboarding chiede se bevi col bicchiere, dalla bottiglia a piccoli sorsi, con la borraccia o un po' di tutto, e configura subito i tuoi contenitori (nome e capacità, una volta sola).
-- **Obiettivo trasparente**: peso facoltativo (30 ml per kg, regola pratica dichiarata come stima, tra 1,5 e 3 L); se salti la domanda, base EFSA per bevande (circa 1,6 L donne, 2 L uomini, 1,8 L se preferisci non dirlo). Gravidanza (+300 ml) e allattamento (+700 ml) secondo EFSA; attività fisica e caldo sono una stima prudente dichiarata. Si può sempre scegliere a mano. Fonti in [`docs/FONTI.md`](docs/FONTI.md).
+- **Obiettivo solo da fonti ufficiali**: valore di riferimento EFSA da bere (1,6 L donne, 2 L uomini, 1,8 L se preferisci non dirlo; gravidanza 1,85 L e allattamento 2,15 L), cioè l'80% dell'acqua totale EFSA (il resto arriva dal cibo, ESPEN). Niente formule per chilo né aggiunte inventate per sport e caldo: per quelli Sipp spiega come misurarsi (pesarsi prima e dopo, non perdere più del 2% del peso, ACSM). Il peso è facoltativo e serve solo a questo. Obiettivo sempre modificabile a mano. Fonti in [`docs/FONTI.md`](docs/FONTI.md).
 - **Tre modi di registrare, niente millilitri da indovinare**:
   - *Oggetti rapidi*: sorso (stima, segnalata come tale), bicchiere, tazza, bottiglietta, bottiglia, borraccia; scegli quali vedere e quanto contengono.
   - *I tuoi contenitori*: dici quanto ne resta (trascinando l'acqua o con Piena, Tre quarti, Metà, Un quarto, Vuota) e Sipp calcola la differenza. "Ho finito la borraccia" in un tocco; riempirla non conta come bevuto; "Annulla" rimette tutto com'era.

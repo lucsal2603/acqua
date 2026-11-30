@@ -8,27 +8,44 @@ Ultima verifica: novembre 2026.
 
 ## Obiettivo giornaliero (`src/lib/goal.ts`)
 
+L'obiettivo usa **solo valori ufficiali**, con un unico metodo:
+obiettivo di bevande = 80% dell'acqua totale di riferimento EFSA, arrotondato ai 50 mL.
+
 | Valore | Usato in Sipp | Fonte |
 |---|---|---|
 | Acqua totale, donne | 2,0 L/die (bevande + cibo) | EFSA NDA Panel, *Scientific Opinion on Dietary Reference Values for water*, EFSA Journal 2010;8(3):1459. https://doi.org/10.2903/j.efsa.2010.1459 |
 | Acqua totale, uomini | 2,5 L/die | come sopra |
-| Quota dalle bevande | circa 80% → **1,6 L donne, 2,0 L uomini** (base di Sipp) | Volkert D et al., *ESPEN practical guideline: Clinical nutrition and hydration in geriatrics*, Clin Nutr 2022;41:958–989. https://doi.org/10.1016/j.clnu.2022.01.024 |
-| Chi non indica il sesso | 1,8 L (media dei due valori) | scelta di Sipp, dichiarata nell'app |
-| Se l'utente indica il peso (facoltativo) | **30 mL per kg**, limitato tra 1,5 e 3 L, al posto della base EFSA | **regola pratica, non una raccomandazione ufficiale**: è l'estremo prudente della "30–35 mL/kg" diffusa in ambito clinico, le cui origini sono poco documentate (Vivanti AP, Eur J Clin Nutr 2012;66:1282–9, https://doi.org/10.1038/ejcn.2012.157). L'app la presenta come stima |
-| Gravidanza | +300 mL | EFSA 2010 |
-| Allattamento | +700 mL | EFSA 2010 |
-| Attività fisica | +0 / +0 / +250 / +500 mL | **stima di Sipp**: nessuna linea guida dà un valore fisso. ACSM: il fabbisogno è individuale (Sawka MN et al., Med Sci Sports Exerc 2007;39(2):377–90, https://doi.org/10.1249/mss.0b013e31802ca597) |
-| Clima caldo | +250 mL | **stima di Sipp**: i valori EFSA valgono con clima e attività moderati; oltre, il fabbisogno aumenta in modo individuale |
-| Arrotondamento | ai 50 mL | scelta di Sipp |
+| Gravidanza | +300 mL di acqua totale | EFSA 2010 |
+| Allattamento | +700 mL di acqua totale | EFSA 2010 |
+| Quota dalle bevande | 80% (il resto viene dal cibo) | Volkert D et al., *ESPEN practical guideline: Clinical nutrition and hydration in geriatrics*, Clin Nutr 2022;41:958–989. https://doi.org/10.1016/j.clnu.2022.01.024 |
+| "Preferisco non dirlo" | media dei due valori EFSA (2,25 L totali) | media aritmetica, dichiarata nell'app |
 
-Note:
-- I valori EFSA valgono con temperatura ambiente e attività fisica moderate.
-- **Il peso è facoltativo.** Nessuna fonte autorevole sostiene una formula in mL/kg per gli
-  adulti sani: l'unico uso ufficiale in mL/kg riguarda i liquidi endovenosi in ospedale
-  (NICE CG174, https://www.nice.org.uk/guidance/cg174). Sipp chiede il peso su richiesta del
-  progetto, usa il valore più prudente (30 mL/kg) con limiti di sicurezza e lo dichiara come stima;
-  chi salta la domanda ottiene la base EFSA.
-- L'obiettivo si può sempre impostare a mano (Profilo, oppure "Preferisco scegliere io" nell'onboarding).
+Risultato (da bere): donna 1,6 L; uomo 2,0 L; non indicato 1,8 L; gravidanza 1,85 L;
+allattamento 2,15 L. Gravidanza e allattamento non si sommano: vale il valore più alto.
+
+### Cosa significa "esatto"
+Il valore EFSA è un'**assunzione adeguata**: la quantità che copre il fabbisogno della grande
+maggioranza degli adulti sani, con clima e attività fisica moderati. Il fabbisogno reale di una
+singola persona varia (sudore, cibo, clima) e non si può calcolare con una formula: si può solo
+misurare. Per questo Sipp usa il riferimento ufficiale senza aggiunte, e per sport e caldo dà
+un metodo di misura invece di un numero.
+
+### Cosa NON entra nel calcolo, e perché
+- **Peso.** Nessuna fonte autorevole sostiene una formula in mL/kg per gli adulti sani: l'unico
+  uso ufficiale in mL/kg riguarda i liquidi endovenosi in ospedale (NICE CG174,
+  https://www.nice.org.uk/guidance/cg174), e le regole "30–35 mL/kg" hanno origini poco
+  documentate (Vivanti AP, Eur J Clin Nutr 2012;66:1282–9, https://doi.org/10.1038/ejcn.2012.157).
+  Il peso, facoltativo, serve solo per il consiglio su sport e caldo (sotto).
+- **Attività fisica e caldo.** Nessuna linea guida dà un'aggiunta fissa: secondo l'ACSM sudore ed
+  elettroliti variano molto da persona a persona e la reidratazione va personalizzata, pesandosi
+  prima e dopo l'esercizio ed evitando di perdere più del 2% del peso corporeo (Sawka MN et al.,
+  *Exercise and fluid replacement*, Med Sci Sports Exerc 2007;39(2):377–90,
+  https://doi.org/10.1249/mss.0b013e31802ca597). Sipp mostra questo metodo e, se conosce il peso,
+  il 2% in kg. Le versioni precedenti aggiungevano 250–500 mL senza fonte: rimosso.
+
+### Obiettivo scelto a mano
+Sempre possibile (per esempio con un limite dato dal medico). Se supera di oltre il 50% il
+riferimento EFSA, l'app lo fa notare con gentilezza, senza impedirlo.
 
 ## Quanto conta ogni bevanda (`src/lib/drinks.ts`)
 

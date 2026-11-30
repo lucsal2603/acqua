@@ -19,7 +19,7 @@ import { blankContainer, Container, isFem, QUICK_KEYS, VESSEL_ART } from '@/lib/
 import { pickBackup, shareBackup } from '@/lib/backupFile';
 import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
-import { ACTIVITIES, ML_PER_KG, NEEDS, RESTRICTION_NOTE, SEXES } from '@/lib/goal';
+import { computeGoal, isFarAbove, NEEDS, RESTRICTION_NOTE, SEXES, sweatLimitKg } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
 import { askNotificationPermission, sendTestNotification, TestResult } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
@@ -89,6 +89,7 @@ export default function Profilo() {
   };
   const shownGoal = useCountUp(goal, 600);
   const manual = s.manualGoal != null;
+  const reference = computeGoal(s).total;
   const plan = sipPlan(goal, s);
   const [test, setTest] = useState<TestResult | 'sending' | null>(null);
   const runTest = async () => {
@@ -146,20 +147,58 @@ export default function Profilo() {
               ) : (
                 <>
                   <Line
-                    k={breakdown.baseFrom === 'peso' ? `Peso, ${s.weightKg} kg (stima)` : s.sex === 'nd' ? 'Base EFSA, media' : `Base EFSA, ${s.sex}`}
-                    v={`${ml(breakdown.base)}`}
+                    k={`Acqua totale EFSA${s.sex === 'nd' ? ', media' : `, ${s.sex}`}${breakdown.extra ? (s.needs.allattamento ? ', allattamento' : ', gravidanza') : ''}`}
+                    v={`${ml(breakdown.totalWater)}`}
                   />
-                  <Line k="Attività fisica, stima" v={`+${ml(breakdown.activity)}`} />
-                  <Line k="Esigenze" v={`+${ml(breakdown.needs)}`} />
+                  <Line k="Dal cibo, circa 20%" v={`−${ml(breakdown.totalWater - breakdown.total)}`} />
+                  <Line k="Da bere" v={`${ml(breakdown.total)}`} />
                 </>
               )}
             </View>
           </Glass>
         </Reveal>
 
-        <Section title="Corpo e attività" delay={stagger * 2}>
+        <Section title="Per il calcolo" delay={stagger * 2}>
           <Glass radius={26} style={styles.card}>
-            <Row title="Peso" first hint={s.weightGiven ? `Base: ${ML_PER_KG} ml per kg, una regola pratica (stima).` : 'Facoltativo. Senza peso la base è quella EFSA.'}>
+            <View style={{ paddingTop: 16, paddingBottom: 14 }}>
+              <T variant="body" size={13} color={C.muted} style={{ lineHeight: 18 }}>
+                I valori EFSA sono diversi per donne e uomini.
+              </T>
+              <View style={[styles.contChips, { marginTop: 10 }]}>
+                {SEXES.map((x) => {
+                  const on = s.sex === x.key;
+                  return (
+                    <PressableScale key={x.key} onPress={() => updateSettings({ sex: x.key })} scaleTo={0.94} accessibilityState={{ selected: on }}>
+                      <View style={[styles.contChip, on && styles.contChipOn]}>
+                        <T style={[styles.contChipText, on && { color: C.white }]}>{x.label}</T>
+                      </View>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
+            {NEEDS.map((n) => (
+              <Row key={n.key} title={n.label} hint={n.hint}>
+                <Toggle value={s.needs[n.key]} onChange={(v) => updateSettings({ needs: { ...s.needs, [n.key]: v } })} />
+              </Row>
+            ))}
+            <Row title="Obiettivo manuale" hint="Ignora il riferimento e scegli tu. Usalo se il medico ti ha dato un limite di liquidi.">
+              <Toggle value={manual} onChange={(v) => updateSettings({ manualGoal: v ? goal : null })} />
+            </Row>
+            {manual ? (
+              <Row title="Quantità" hint={isFarAbove(goal, reference) ? `Molto sopra il riferimento EFSA (${ml(reference)} ml). Se non è un’indicazione del medico, valuta di abbassarlo.` : `Riferimento EFSA: ${ml(reference)} ml.`}>
+                <Stepper value={s.manualGoal ?? goal} onChange={(v) => updateSettings({ manualGoal: v })} step={100} min={500} max={5000} format={(v) => `${ml(v)} ml`} />
+              </Row>
+            ) : null}
+          </Glass>
+        </Section>
+
+        <Section title="Sport e caldo" delay={stagger * 2.3}>
+          <Glass radius={26} style={styles.card}>
+            <T variant="body" size={14} color={C.inkSoft} style={{ paddingTop: 16, lineHeight: 20 }}>
+              Il riferimento vale con clima e attività moderati. Quando sudi molto ti serve di più, ma quanto dipende da te: nessuna linea guida dà un numero uguale per tutti. Il modo affidabile è pesarti prima e dopo l’attività e bere per recuperare il peso perso, senza mai superarlo.
+            </T>
+            <Row title="Il tuo peso" hint={s.weightGiven ? `Durante l’attività non perdere più di ${String(sweatLimitKg(s.weightKg)).replace('.', ',')} kg (2% del peso, ACSM). Non cambia l’obiettivo.` : 'Facoltativo: serve solo per questo consiglio.'}>
               {s.weightGiven ? (
                 <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
               ) : (
@@ -171,41 +210,10 @@ export default function Profilo() {
               )}
             </Row>
             {s.weightGiven ? (
-              <Pressable onPress={() => updateSettings({ weightGiven: false })} hitSlop={6} style={{ minHeight: 40, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button">
-                <T style={styles.addLink}>Non usare il peso</T>
+              <Pressable onPress={() => updateSettings({ weightGiven: false })} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 6 }} accessibilityRole="button">
+                <T style={styles.addLink}>Togli il peso</T>
               </Pressable>
-            ) : (
-              <View style={{ paddingBottom: 12 }}>
-                <T variant="body" size={13} color={C.muted} style={{ lineHeight: 18 }}>
-                  Le raccomandazioni EFSA sono diverse per donne e uomini.
-                </T>
-                <View style={[styles.contChips, { marginTop: 10 }]}>
-                  {SEXES.map((x) => {
-                    const on = s.sex === x.key;
-                    return (
-                      <PressableScale key={x.key} onPress={() => updateSettings({ sex: x.key })} scaleTo={0.94} accessibilityState={{ selected: on }}>
-                        <View style={[styles.contChip, on && styles.contChipOn]}>
-                          <T style={[styles.contChipText, on && { color: C.white }]}>{x.label}</T>
-                        </View>
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-            <View style={styles.activityGrid}>
-              {ACTIVITIES.map((a) => {
-                const on = s.activity === a.key;
-                return (
-                  <PressableScale key={a.key} outerStyle={styles.activityCell} onPress={() => updateSettings({ activity: a.key })} scaleTo={0.96}>
-                    <View style={[styles.activity, on && styles.activityOn]}>
-                      <T style={[styles.activityTitle, on && { color: C.white }]}>{a.label}</T>
-                      <T style={[styles.activityHint, on && { color: 'rgba(255,255,255,0.7)' }]}>{a.hint}</T>
-                    </View>
-                  </PressableScale>
-                );
-              })}
-            </View>
+            ) : null}
           </Glass>
         </Section>
 
@@ -274,29 +282,11 @@ export default function Profilo() {
           </Glass>
         </Section>
 
-        <Section title="Esigenze individuali" delay={stagger * 3}>
-          <Glass radius={26} style={styles.card}>
-            {NEEDS.map((n, i) => (
-              <Row key={n.key} title={n.label} hint={n.hint} first={i === 0}>
-                <Toggle value={s.needs[n.key]} onChange={(v) => updateSettings({ needs: { ...s.needs, [n.key]: v } })} />
-              </Row>
-            ))}
-            <Row title="Obiettivo manuale" hint="Ignora il calcolo e scegli tu. Usalo anche se il medico ti ha dato un limite di liquidi.">
-              <Toggle value={manual} onChange={(v) => updateSettings({ manualGoal: v ? goal : null })} />
-            </Row>
-            {manual ? (
-              <Row title="Quantità">
-                <Stepper value={s.manualGoal ?? goal} onChange={(v) => updateSettings({ manualGoal: v })} step={100} min={500} max={5000} format={(v) => `${ml(v)} ml`} />
-              </Row>
-            ) : null}
-          </Glass>
-        </Section>
-
         <Reveal delay={stagger * 3.5} style={{ marginTop: 14 }}>
           <View style={styles.note}>
             <Icon name="drop" size={18} color={C.inkSoft} />
             <T variant="body" size={13} color={C.inkSoft} style={{ flex: 1, lineHeight: 19 }}>
-              L’obiettivo è una stima per adulti sani, non un consiglio medico. {RESTRICTION_NOTE}
+              L’obiettivo è il valore di riferimento EFSA per adulti sani: copre il fabbisogno della grande maggioranza delle persone, ma non è un consiglio medico. {RESTRICTION_NOTE}
             </T>
           </View>
         </Reveal>
