@@ -1,4 +1,3 @@
-import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import {
   Outfit_300Light,
   Outfit_400Regular,
@@ -8,6 +7,8 @@ import {
   Outfit_800ExtraBold,
 } from '@expo-google-fonts/outfit';
 import { useFonts } from 'expo-font';
+// task dei tasti nelle notifiche: va definito all'avvio, a livello di modulo
+import '@/lib/notificationTask';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -46,8 +47,6 @@ function Root() {
     Outfit_600SemiBold,
     Outfit_700Bold,
     Outfit_800ExtraBold,
-    JetBrainsMono_400Regular,
-    JetBrainsMono_500Medium,
   });
   const loaded = ready && fonts;
 

@@ -6,7 +6,7 @@ import { dayKey } from './dates';
 import { computeGoal, GoalBreakdown } from './goal';
 import { caffeineLimit, DrinkKind } from './drinks';
 import { caffeineOfDay, cleanLog, Container, DEFAULT_SETTINGS, Drink, Log, makeBackup, migrateSettings, readBackup, Settings, sumDay, Unlocked } from './model';
-import { syncReminders } from './reminders';
+import { onDrinkAction, pullPendingDrinks, syncReminders } from './reminders';
 import { computeStats, Stats } from './stats';
 import { pullWidgetDrinks, pushWidget } from './widget';
 
@@ -155,7 +155,8 @@ export function SippProvider({ children }: { children: ReactNode }) {
       unlockedRef.current = parse(u) ?? {};
       setUnlocked(unlockedRef.current);
       // al primo caricamento i traguardi già maturati si sbloccano in silenzio
-      commitLog(insertDrinks(lg, await pullWidgetDrinks(), goalOf(st)), false);
+      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks())];
+      commitLog(insertDrinks(lg, external, goalOf(st)), false);
       setReady(true);
     })();
   }, [commitLog]);
@@ -166,8 +167,9 @@ export function SippProvider({ children }: { children: ReactNode }) {
       if (st !== 'active') return;
       setToday(dayKey());
       setOpenTick((n) => n + 1);
-      const fromWidget = await pullWidgetDrinks();
-      if (fromWidget.length) commitLog(insertDrinks(logRef.current, fromWidget, goalOf(settingsRef.current)));
+      // bevute arrivate da fuori: widget e tasti delle notifiche
+      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks())];
+      if (external.length) commitLog(insertDrinks(logRef.current, external, goalOf(settingsRef.current)));
     });
     const timer = setInterval(() => setToday(dayKey()), 60_000);
     return () => {
@@ -175,6 +177,15 @@ export function SippProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
     };
   }, [commitLog]);
+
+  // "Ho bevuto un bicchiere" dalla notifica con l'app aperta: stesso orario = nessun doppione
+  useEffect(() => {
+    if (!ready) return;
+    return onDrinkAction((d) => {
+      setToday(dayKey());
+      commitLog(insertDrinks(logRef.current, [d], goalOf(settingsRef.current)));
+    });
+  }, [ready, commitLog]);
 
   const stats = useMemo(() => computeStats(log), [log]);
   const todayDrinks = useMemo(() => log[today]?.drinks ?? [], [log, today]);

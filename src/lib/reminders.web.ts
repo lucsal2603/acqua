@@ -98,3 +98,7 @@ export function onRecapOpened(cb: () => void): () => void {
   }
   return () => {};
 }
+
+/** Sul web i tasti nelle notifiche non sono gestiti: nessuna coda da unire. */
+export const pullPendingDrinks = async (): Promise<import('./model').Drink[]> => [];
+export const onDrinkAction = (_cb: (d: import('./model').Drink) => void): (() => void) => () => {};

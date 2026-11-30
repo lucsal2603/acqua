@@ -29,6 +29,4 @@ export const F = {
   bold: 'Outfit_700Bold',
   heavy: 'Outfit_800ExtraBold',
   black: 'Outfit_900Black',
-  mono: 'JetBrainsMono_500Medium',
-  monoRegular: 'JetBrainsMono_400Regular',
 };
