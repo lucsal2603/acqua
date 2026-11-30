@@ -24,6 +24,7 @@ import { dayLong, hhmm, monthName } from '@/lib/format';
 import type { Drink } from '@/lib/model';
 import { todaySips } from '@/lib/plan';
 import { onRecapOpened } from '@/lib/reminders';
+import { intro } from '@/lib/intro';
 import { useSipp } from '@/lib/store';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
@@ -69,11 +70,19 @@ export default function Today() {
   const surface = useSharedValue(100_000);
   const surfaceNow = useDerivedValue(() => surface.value);
   const first = useRef(true);
+  const waiting = useRef<(() => void) | null>(null);
+  const [introDone, setIntroDone] = useState(0);
   useEffect(() => {
     if (!measured) return;
     const target = levelFor(pct);
     if (first.current) {
       // apertura: sale dal fondo, supera appena il livello e si assesta
+      // (se c'è l'animazione d'entrata, aspetta che finisca: l'acqua passa dall'una all'altra)
+      if (intro.isActive()) {
+        surface.set(H);
+        if (!waiting.current) waiting.current = intro.whenDone(() => setIntroDone((n) => n + 1));
+        return;
+      }
       first.current = false;
       const over = Math.min(Math.max((H - target) * 0.04, 8), 18);
       surface.set(H);
@@ -87,7 +96,7 @@ export default function Today() {
     } else {
       surface.set(withTiming(target, { duration: dur.level, easing: ease.soft }));
     }
-  }, [pct, measured, topLimit, panelTop, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pct, measured, topLimit, panelTop, H, introDone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [bubbles, setBubbles] = useState<BubbleBatch[]>([]);
 
   // effetti

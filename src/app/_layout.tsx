@@ -11,10 +11,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CelebrationHost } from '@/components/CelebrationHost';
+import { IntroOverlay } from '@/components/IntroOverlay';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SippProvider, useSipp } from '@/lib/store';
 import { C } from '@/lib/theme';
 
@@ -34,7 +36,9 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 }
 
 function Root() {
-  const { ready } = useSipp();
+  const { ready, launchOnboarded } = useSipp();
+  const reduceMotion = useReducedMotion();
+  const [introDone, setIntroDone] = useState(false);
   const [fonts] = useFonts({
     Outfit_300Light,
     Outfit_400Regular,
@@ -50,6 +54,8 @@ function Root() {
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync().catch(() => {});
   }, [loaded]);
+  // entrata solo all'apertura dell'app, non subito dopo l'onboarding
+  const showIntro = loaded && launchOnboarded && !reduceMotion && !introDone;
 
   if (!loaded) return <View style={{ flex: 1, backgroundColor: C.paper }} />;
   return (
@@ -59,6 +65,7 @@ function Root() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
       </Stack>
       <CelebrationHost />
+      {showIntro ? <IntroOverlay onDone={() => setIntroDone(true)} /> : null}
     </View>
   );
 }

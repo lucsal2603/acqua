@@ -14,6 +14,8 @@ const K = { settings: 'sipp.v2.settings', log: 'sipp.v2.log', unlocked: 'sipp.v2
 
 type Store = {
   ready: boolean;
+  /** l'utente aveva già fatto l'onboarding quando l'app è stata aperta */
+  launchOnboarded: boolean;
   settings: Settings;
   log: Log;
   unlocked: Unlocked;
@@ -57,6 +59,7 @@ function insertDrinks(log: Log, drinks: Drink[], goal: number): Log {
 
 export function SippProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [launchOnboarded, setLaunchOnboarded] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [log, setLog] = useState<Log>({});
   const [unlocked, setUnlocked] = useState<Unlocked>({});
@@ -107,6 +110,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
       const lg: Log = l ? JSON.parse(l) : {};
       settingsRef.current = st;
       setSettings(st);
+      setLaunchOnboarded(st.onboarded);
       unlockedRef.current = u ? JSON.parse(u) : {};
       setUnlocked(unlockedRef.current);
       // al primo caricamento i traguardi già maturati si sbloccano in silenzio
@@ -204,7 +208,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: Store = {
-    ready, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, caffeine, caffeineMax, stats,
+    ready, launchOnboarded, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, caffeine, caffeineMax, stats,
     celebrations, consumeCelebration, addDrink, addMany, removeDrink, restoreDrink, updateSettings, resetAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
