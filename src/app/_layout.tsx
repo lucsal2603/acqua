@@ -62,6 +62,7 @@ function Root() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.paper }, animation: 'fade' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="bevi" />
       </Stack>
       <CelebrationHost />
       {showIntro ? <IntroOverlay onDone={() => setIntroDone(true)} /> : null}
