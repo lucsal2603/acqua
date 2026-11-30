@@ -105,12 +105,12 @@ export function SippProvider({ children }: { children: ReactNode }) {
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   const breakdown = useMemo(
-    () => computeGoal(settings.weightKg, settings.activity, settings.needs),
-    [settings.weightKg, settings.activity, settings.needs]
+    () => computeGoal(settings.sex, settings.activity, settings.needs),
+    [settings.sex, settings.activity, settings.needs]
   );
   const goal = settings.manualGoal ?? breakdown.total;
 
-  const goalOf = (s: Settings) => s.manualGoal ?? computeGoal(s.weightKg, s.activity, s.needs).total;
+  const goalOf = (s: Settings) => s.manualGoal ?? computeGoal(s.sex, s.activity, s.needs).total;
 
   /** Applica un nuovo log: salva, e sblocca i traguardi raggiunti. */
   const commitLog = useCallback((next: Log, celebrate = true) => {

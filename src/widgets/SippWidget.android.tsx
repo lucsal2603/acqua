@@ -23,7 +23,7 @@ const SippWidgetView = (props: SippWidgetProps) => {
       <Spacer modifiers={[height(14)]} />
       <Text color="#FFFFFF" style={{ fontSize: 34, fontWeight: '800' }}>{liters(total)} L</Text>
       <Text color="#DDF1FF" style={{ fontSize: 13, fontWeight: '600' }}>
-        di {liters(props.goal)} L · {Math.round(pct * 100)}%
+        di {liters(props.goal)} L, {Math.round(pct * 100)}%
       </Text>
       <Spacer modifiers={[height(12)]} />
       <LinearProgressIndicator progress={pct} color="#FFFFFF" trackColor="#5CB8FF" modifiers={[fillMaxWidth()]} />

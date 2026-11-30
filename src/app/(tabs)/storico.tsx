@@ -103,7 +103,7 @@ function Legend({ color, label }: { color: string; label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-      <T variant="label" size={10}>
+      <T variant="label" size={12}>
         {label}
       </T>
     </View>
@@ -271,7 +271,7 @@ function DayView() {
                       {d.kind ? bev(d.kind).label : `${ml(d.ml)} ml`}
                     </T>
                     {d.kind ? (
-                      <T variant="label" size={10}>
+                      <T variant="label" size={12}>
                         {ml(d.ml)} ml · conta {ml(hydration(d.ml, d.kind))} ml
                       </T>
                     ) : null}
@@ -357,7 +357,7 @@ function Tube({ total, other = 0, goal, isToday, future, label, delay }: { total
         </Animated.View>
         <View style={[styles.tubeGoal, { bottom: H / 1.15 }]} />
       </View>
-      <T variant="label" size={11} color={isToday ? C.ink : C.muted} style={{ marginTop: 10, fontFamily: isToday ? F.mono : F.monoRegular }}>
+      <T variant="label" size={12} color={isToday ? C.ink : C.muted} style={{ marginTop: 10, fontFamily: isToday ? F.mono : F.monoRegular }}>
         {label}
       </T>
       {isToday ? <View style={styles.todayDot} /> : <View style={{ height: 5, marginTop: 4 }} />}
@@ -512,7 +512,7 @@ function MonthView() {
           <View style={styles.grid}>
             {WD.map((d, i) => (
               <View key={i} style={{ width: size, alignItems: 'center' }}>
-                <T variant="label" size={10}>
+                <T variant="label" size={12}>
                   {d}
                 </T>
               </View>

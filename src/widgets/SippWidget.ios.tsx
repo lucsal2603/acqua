@@ -1,4 +1,4 @@
-import { Button, Gauge, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Button, Gauge, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   buttonBorderShape,
   buttonStyle,
@@ -53,7 +53,7 @@ const SippWidgetView = (props: SippWidgetProps, env: WidgetEnvironment) => {
   if (env.widgetFamily === 'accessoryCircular') {
     return (
       <Gauge value={pct} modifiers={[gaugeStyle('circularCapacity')]} currentValueLabel={<Text>{Math.round(pct * 100)}</Text>}>
-        <Text>💧</Text>
+        <Image systemName="drop.fill" />
       </Gauge>
     );
   }
@@ -85,7 +85,7 @@ const SippWidgetView = (props: SippWidgetProps, env: WidgetEnvironment) => {
       <Spacer />
       <Text modifiers={[font({ weight: 'heavy', size: 34, design: 'rounded' }), monospacedDigit(), white]}>{liters(total)}</Text>
       <Text modifiers={[font({ weight: 'semibold', size: 12, design: 'rounded' }), white, opacity(0.8)]}>
-        di {liters(props.goal)} L · {Math.round(pct * 100)}%
+        di {liters(props.goal)} L, {Math.round(pct * 100)}%
       </Text>
       <Gauge value={pct} modifiers={[gaugeStyle('linearCapacity'), tint('#FFFFFF')]} />
     </VStack>

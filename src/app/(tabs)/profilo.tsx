@@ -12,14 +12,14 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
-import { BEVERAGES, bevArt, caffeineLimit, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
+import { BEVERAGES, bevArt, caffeineLimit, caffeineOf, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
 import { capacityLabel, ContainerForm } from '@/components/ContainerForm';
 import { Sheet } from '@/components/Sheets';
 import { blankContainer, Container, isFem, QUICK_KEYS, VESSEL_ART } from '@/lib/model';
 import { pickBackup, shareBackup } from '@/lib/backupFile';
 import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
-import { ACTIVITIES, NEEDS } from '@/lib/goal';
+import { ACTIVITIES, NEEDS, RESTRICTION_NOTE, SEXES } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
 import { askNotificationPermission, sendTestNotification, TestResult } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
@@ -142,11 +142,11 @@ export default function Profilo() {
             </T>
             <View style={styles.breakdown}>
               {manual ? (
-                <Line k={s.weightSkipped ? 'Scelto da te (peso non indicato)' : 'Impostato a mano'} v={`${ml(goal)} ml`} />
+                <Line k="Scelto da te" v={`${ml(goal)} ml`} />
               ) : (
                 <>
-                  <Line k={`Peso · ${s.weightKg} kg × 33 ml`} v={`${ml(breakdown.base)}`} />
-                  <Line k="Attività fisica" v={`+${ml(breakdown.activity)}`} />
+                  <Line k={s.sex === 'nd' ? 'Base EFSA, media' : `Base EFSA, ${s.sex}`} v={`${ml(breakdown.base)}`} />
+                  <Line k="Attività fisica, stima" v={`+${ml(breakdown.activity)}`} />
                   <Line k="Esigenze" v={`+${ml(breakdown.needs)}`} />
                 </>
               )}
@@ -156,17 +156,26 @@ export default function Profilo() {
 
         <Section title="Corpo e attività" delay={stagger * 2}>
           <Glass radius={26} style={styles.card}>
-            <Row title="Peso" first hint={s.weightSkipped ? 'Non indicato: l’obiettivo lo scegli tu.' : undefined}>
-              {s.weightSkipped ? (
-                <PressableScale onPress={() => updateSettings({ weightSkipped: false, manualGoal: null })} scaleTo={0.94}>
-                  <View style={styles.smallBtn}>
-                    <T style={styles.smallBtnText}>Indica</T>
-                  </View>
-                </PressableScale>
-              ) : (
-                <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
-              )}
-            </Row>
+            <View style={{ paddingTop: 16, paddingBottom: 12 }}>
+              <T variant="headline" size={16}>
+                Base del calcolo
+              </T>
+              <T variant="body" size={13} color={C.muted} style={{ marginTop: 2, lineHeight: 18 }}>
+                Le raccomandazioni EFSA sono diverse per donne e uomini.
+              </T>
+              <View style={[styles.contChips, { marginTop: 10 }]}>
+                {SEXES.map((x) => {
+                  const on = s.sex === x.key;
+                  return (
+                    <PressableScale key={x.key} onPress={() => updateSettings({ sex: x.key })} scaleTo={0.94} accessibilityState={{ selected: on }}>
+                      <View style={[styles.contChip, on && styles.contChipOn]}>
+                        <T style={[styles.contChipText, on && { color: C.white }]}>{x.label}</T>
+                      </View>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </View>
             <View style={styles.activityGrid}>
               {ACTIVITIES.map((a) => {
                 const on = s.activity === a.key;
@@ -251,20 +260,29 @@ export default function Profilo() {
         <Section title="Esigenze individuali" delay={stagger * 3}>
           <Glass radius={26} style={styles.card}>
             {NEEDS.map((n, i) => (
-              <Row key={n.key} title={n.label} hint={`${n.hint} · +${n.extra} ml`} first={i === 0}>
+              <Row key={n.key} title={n.label} hint={n.hint} first={i === 0}>
                 <Toggle value={s.needs[n.key]} onChange={(v) => updateSettings({ needs: { ...s.needs, [n.key]: v } })} />
               </Row>
             ))}
-            <Row title="Obiettivo manuale" hint="Ignora il calcolo e scegli tu">
+            <Row title="Obiettivo manuale" hint="Ignora il calcolo e scegli tu. Usalo anche se il medico ti ha dato un limite di liquidi.">
               <Toggle value={manual} onChange={(v) => updateSettings({ manualGoal: v ? goal : null })} />
             </Row>
             {manual ? (
               <Row title="Quantità">
-                <Stepper value={s.manualGoal ?? goal} onChange={(v) => updateSettings({ manualGoal: v })} step={100} min={800} max={6000} format={(v) => `${ml(v)}`} />
+                <Stepper value={s.manualGoal ?? goal} onChange={(v) => updateSettings({ manualGoal: v })} step={100} min={500} max={5000} format={(v) => `${ml(v)} ml`} />
               </Row>
             ) : null}
           </Glass>
         </Section>
+
+        <Reveal delay={stagger * 3.5} style={{ marginTop: 14 }}>
+          <View style={styles.note}>
+            <Icon name="drop" size={18} color={C.inkSoft} />
+            <T variant="body" size={13} color={C.inkSoft} style={{ flex: 1, lineHeight: 19 }}>
+              L’obiettivo è una stima basata sulle raccomandazioni europee per adulti sani, non un consiglio medico. {RESTRICTION_NOTE}
+            </T>
+          </View>
+        </Reveal>
 
         <Section title="Promemoria" delay={stagger * 4}>
           <Glass radius={26} style={styles.card}>
@@ -317,30 +335,24 @@ export default function Profilo() {
                 Bevanda
               </T>
               <T variant="label" style={styles.bevCol}>
-                Conta
-              </T>
-              <T variant="label" style={styles.bevCol}>
                 Caffeina
               </T>
             </View>
-            {BEVERAGES.map((b) => (
+            {BEVERAGES.filter((b) => b.caffeine > 0).map((b) => (
               <View key={b.key} style={styles.bevRow}>
                 <View style={styles.bevIcon}>
                   <DrinkArt name={bevArt(b.key)} size={30} />
                 </View>
                 <T variant="body" size={15} color={C.ink} style={{ flex: 1 }}>
-                  {b.label}
+                  {b.label}, {b.portions[0].label.toLowerCase()}
                 </T>
                 <T variant="label" color={C.ink} style={styles.bevCol}>
-                  {Math.round(b.factor * 100)}%
-                </T>
-                <T variant="label" color={b.caffeine ? C.ink : C.muted} style={styles.bevCol}>
-                  {b.caffeine ? `${b.caffeine} mg` : '—'}
+                  {caffeineOf(b.portions[0].ml, b.key)} mg
                 </T>
               </View>
             ))}
             <T variant="body" size={12} color={C.muted} style={{ paddingVertical: 14, lineHeight: 17 }}>
-              Valori indicativi per porzione standard. Caffè e tè idratano quasi come l’acqua se moderati, per questo contano in parte.
+              Stime EFSA: la caffeina reale cambia molto da un caffè all’altro. Tutte le bevande contano per intero verso l’obiettivo: caffè, tè e cola idratano come l’acqua (Maughan e colleghi, 2016). Una dose singola oltre 200 mg, o 100 mg vicino al sonno, può disturbare.
             </T>
           </Glass>
         </Section>
@@ -382,8 +394,8 @@ export default function Profilo() {
           <Pressable onPress={confirmReset} hitSlop={10}>
             <T style={styles.reset}>Cancella tutti i dati</T>
           </Pressable>
-          <T variant="label" size={10} style={{ marginTop: 14 }}>
-            Sipp · un sorso alla volta
+          <T variant="label" size={12} style={{ marginTop: 14 }}>
+            Sipp, un sorso alla volta
           </T>
         </Reveal>
       </ScrollView>
@@ -522,5 +534,6 @@ const styles = StyleSheet.create({
   bevRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
   bevIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   bevCol: { width: 72, textAlign: 'right' },
+  note: { flexDirection: 'row', gap: 10, padding: 16, borderRadius: 22, backgroundColor: 'rgba(11,18,22,0.04)' },
   reset: { fontFamily: F.semibold, fontSize: 15, color: C.danger },
 });

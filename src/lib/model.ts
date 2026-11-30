@@ -1,5 +1,5 @@
 import { caffeineOf, DrinkKind, hydration, QuickKey } from './drinks';
-import type { Activity, Needs } from './goal';
+import type { Activity, Needs, Sex } from './goal';
 
 /**
  * Una bevuta. `ml` è il volume (solo interno: l'utente vede bicchieri e contenitori).
@@ -42,9 +42,10 @@ export type Settings = {
   /** versione dello schema salvato */
   schema: 3;
   onboarded: boolean;
+  /** per la base EFSA (donne e uomini hanno valori diversi); 'nd' = non indicato */
+  sex: Sex;
+  /** non più usato per l'obiettivo (la regola per chilo non ha basi solide): tenuto per compatibilità */
   weightKg: number;
-  /** l'utente ha preferito non indicare il peso: l'obiettivo è scelto a mano */
-  weightSkipped: boolean;
   activity: Activity;
   needs: Needs;
   manualGoal: number | null; // null = calcolato
@@ -80,8 +81,8 @@ export const DEFAULT_QUICK: Record<QuickKey, number> = {
 export const DEFAULT_SETTINGS: Settings = {
   schema: 3,
   onboarded: false,
+  sex: 'nd',
   weightKg: 70,
-  weightSkipped: false,
   activity: 'leggero',
   needs: { caldo: false, gravidanza: false, allattamento: false },
   manualGoal: null,
@@ -151,17 +152,16 @@ export function migrateSettings(raw: unknown): Settings {
   const shown = Array.isArray(s.quickShown) ? (s.quickShown as unknown[]).filter((k): k is QuickKey => QUICK_KEYS.includes(k as QuickKey)) : null;
   const needs = (s.needs && typeof s.needs === 'object' ? s.needs : {}) as Record<string, unknown>;
   const styles = Array.isArray(s.drinkStyle) ? (s.drinkStyle as unknown[]).filter((k): k is DrinkStyle => ['bicchiere', 'sorsi', 'borraccia', 'misto'].includes(k as string)) : [];
-  const skipped = !!s.weightSkipped || s.weightKg === null;
   const manual = typeof s.manualGoal === 'number' && Number.isFinite(s.manualGoal) ? Math.round(num(s.manualGoal, 500, 6000, 2000)) : null;
   return {
     schema: 3,
     onboarded: !!s.onboarded,
+    sex: s.sex === 'donna' || s.sex === 'uomo' ? s.sex : 'nd',
     weightKg: Math.round(num(s.weightKg, 30, 200, 70)),
-    weightSkipped: skipped,
     activity: ['sedentario', 'leggero', 'moderato', 'intenso'].includes(s.activity as string) ? (s.activity as Activity) : DEFAULT_SETTINGS.activity,
     needs: { caldo: !!needs.caldo, gravidanza: !!needs.gravidanza, allattamento: !!needs.allattamento },
     // senza peso l'obiettivo dev'essere manuale
-    manualGoal: skipped && manual === null ? 2000 : manual,
+    manualGoal: manual,
     reminders: s.reminders === undefined ? true : !!s.reminders,
     wakeHour: Math.round(num(s.wakeHour, 4, 12, 8)),
     sleepHour: Math.round(num(s.sleepHour, 19, 27, 23)),

@@ -68,7 +68,7 @@ export async function sendTestNotification(): Promise<TestResult> {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Promemoria Sipp', importance: AndroidImportance.HIGH });
   }
   await Notifications.scheduleNotificationAsync({
-    content: { title: 'Funziona 💧', body: 'Da ora ti ricordiamo noi quando bere.' },
+    content: { title: 'Funziona', body: 'Da ora ti ricordiamo noi quando bere.' },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL },
   });
   return 'ok';

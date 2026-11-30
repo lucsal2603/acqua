@@ -74,7 +74,7 @@ export async function sendTestNotification(): Promise<TestResult> {
   const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone);
   if (!supported()) return ios && !standalone ? 'ios-home' : 'unsupported';
   if (!(await askNotificationPermission())) return 'denied';
-  return (await show('Funziona 💧', 'Da ora ti ricordiamo noi quando bere.')) ? 'ok' : 'denied';
+  return (await show('Funziona', 'Da ora ti ricordiamo noi quando bere.')) ? 'ok' : 'denied';
 }
 
 export async function syncReminders(s: Settings, goal: number, totalToday: number, lastDrinkT: number | null, streak = 0) {

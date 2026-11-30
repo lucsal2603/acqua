@@ -22,40 +22,47 @@ export type Portion = { key: string; label: string; ml: number; icon: IconName; 
 const P = (key: string, label: string, ml: number, icon: IconName, phrase: string): Portion => ({ key, label, ml, icon, phrase });
 
 /**
- * Valori indicativi. Le bevande con caffeina idratano quasi come l'acqua se moderate,
- * per questo contano in parte; la caffeina va invece tenuta d'occhio.
+ * Quanto conta ogni bevanda e quanta caffeina contiene (fonti in docs/FONTI.md).
+ * - Idratazione: nello studio di Maughan et al. 2016 (Am J Clin Nutr) caffè, tè, cola e succo
+ *   d'arancia non trattengono meno liquidi dell'acqua; il latte anzi ne trattiene di più.
+ *   Per questo ogni bevanda conta per intero (factor 1): niente penalità inventate.
+ * - Caffeina: valori indicativi EFSA (2015) per porzione: espresso 80 mg, caffè filtro 90 mg
+ *   per 200 ml, tè nero 50 mg per 220 ml, cola 40 mg per 355 ml. Il contenuto reale varia molto
+ *   (fino a sei volte tra un espresso e l'altro, Crozier et al. 2012): sono stime.
+ *   Il cappuccino si prepara con un espresso, quindi ne ha la stessa caffeina.
  */
 export const BEVERAGES: Beverage[] = [
   {
     key: 'acqua', label: 'Acqua', icon: 'glass', factor: 1, caffeine: 0, serving: 250, tint: '#0A95FF',
-    portions: [P('sorso', 'Sorso', 50, 'drop', 'un sorso'), P('bicchiere', 'Bicchiere', 250, 'glass', 'un bicchiere'), P('bottiglietta', 'Bottiglietta', 500, 'bottle', 'una bottiglietta'), P('borraccia', 'Borraccia', 750, 'flask', 'una borraccia')],
+    portions: [P('sorso', 'Sorso', 30, 'drop', 'un sorso'), P('bicchiere', 'Bicchiere', 250, 'glass', 'un bicchiere'), P('bottiglietta', 'Bottiglietta', 500, 'bottle', 'una bottiglietta'), P('borraccia', 'Borraccia', 750, 'flask', 'una borraccia')],
   },
   {
-    key: 'espresso', label: 'Espresso', icon: 'espresso', factor: 0.8, caffeine: 65, serving: 30, tint: '#6B4A3A',
+    // la caffeina dipende dal caffè macinato, non dall'acqua: una tazzina è una dose
+    key: 'espresso', label: 'Espresso', icon: 'espresso', factor: 1, caffeine: 80, serving: 30, tint: '#6B4A3A',
     portions: [P('tazzina', 'Tazzina', 30, 'espresso', 'una tazzina'), P('doppio', 'Doppio', 60, 'espresso', 'un doppio')],
   },
   {
-    key: 'lungo', label: 'Caffè lungo', icon: 'cup', factor: 0.8, caffeine: 80, serving: 150, tint: '#7A5440',
+    key: 'lungo', label: 'Caffè lungo', icon: 'cup', factor: 1, caffeine: 90, serving: 200, tint: '#7A5440',
     portions: [P('tazza', 'Tazza', 150, 'cup', 'una tazza'), P('tazza-grande', 'Tazza grande', 250, 'cup', 'una tazza grande')],
   },
   {
-    key: 'cappuccino', label: 'Cappuccino', icon: 'cappuccino', factor: 0.85, caffeine: 65, serving: 150, tint: '#B07A52',
+    key: 'cappuccino', label: 'Cappuccino', icon: 'cappuccino', factor: 1, caffeine: 80, serving: 150, tint: '#B07A52',
     portions: [P('tazza', 'Tazza', 150, 'cappuccino', 'una tazza'), P('tazza-grande', 'Tazza grande', 250, 'cappuccino', 'una tazza grande')],
   },
   {
-    key: 'te', label: 'Tè', icon: 'tea', factor: 0.9, caffeine: 40, serving: 250, tint: '#C98A2B',
+    key: 'te', label: 'Tè', icon: 'tea', factor: 1, caffeine: 50, serving: 220, tint: '#C98A2B',
     portions: [P('tazza', 'Tazza', 250, 'tea', 'una tazza'), P('tazza-grande', 'Tazza grande', 350, 'tea', 'una tazza grande')],
   },
   {
-    key: 'latte', label: 'Latte', icon: 'milk', factor: 0.9, caffeine: 0, serving: 250, tint: '#8AA4B8',
+    key: 'latte', label: 'Latte', icon: 'milk', factor: 1, caffeine: 0, serving: 250, tint: '#8AA4B8',
     portions: [P('bicchiere', 'Bicchiere', 200, 'glass', 'un bicchiere'), P('tazza', 'Tazza', 250, 'cup', 'una tazza')],
   },
   {
-    key: 'succo', label: 'Succo', icon: 'juice', factor: 0.85, caffeine: 0, serving: 200, tint: '#F08A24',
+    key: 'succo', label: 'Succo', icon: 'juice', factor: 1, caffeine: 0, serving: 200, tint: '#F08A24',
     portions: [P('bicchiere', 'Bicchiere', 200, 'juice', 'un bicchiere'), P('brick', 'Brick', 330, 'milk', 'un brick')],
   },
   {
-    key: 'cola', label: 'Cola', icon: 'can', factor: 0.8, caffeine: 32, serving: 330, tint: '#B3262E',
+    key: 'cola', label: 'Cola', icon: 'can', factor: 1, caffeine: 40, serving: 355, tint: '#B3262E',
     portions: [P('lattina', 'Lattina', 330, 'can', 'una lattina'), P('bottiglietta', 'Bottiglietta', 500, 'bottle', 'una bottiglietta')],
   },
 ];
@@ -112,7 +119,10 @@ export function portionPhrase(p: Portion, b: Beverage): string {
   return `${p.phrase} di ${b.label.toLowerCase()}`;
 }
 
-/** Limite giornaliero indicativo (EFSA): 400 mg per gli adulti, 200 mg in gravidanza o allattamento. */
+/**
+ * Limite giornaliero indicativo (EFSA 2015): 400 mg per gli adulti sani, 200 mg in gravidanza
+ * o allattamento. Dose singola fino a 200 mg; già 100 mg vicino al sonno possono disturbarlo.
+ */
 export const caffeineLimit = (needs: { gravidanza: boolean; allattamento: boolean }) =>
   needs.gravidanza || needs.allattamento ? 200 : 400;
 

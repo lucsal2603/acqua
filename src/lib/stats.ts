@@ -14,6 +14,7 @@ export type Stats = {
   maxPct: number;
   goalWeekend: boolean; // sabato e domenica consecutivi a obiettivo
   balancedGoalDay: boolean; // obiettivo raggiunto bevendo mattina, pomeriggio e sera
+  balancedDays: number;
   kindsTried: number; // bevande diverse registrate
   coffeeBreak: boolean; // obiettivo senza caffeina dopo aver registrato caffeina in passato
 };
@@ -39,6 +40,7 @@ export function computeStats(log: Log): Stats {
   const keys = Object.keys(log).filter((k) => log[k].drinks.length > 0).sort();
   let totalMl = 0, drinks = 0, goalDays = 0, earliest = 24 * 60, biggest = 0, maxDrinks = 0, maxPct = 0;
   let best = 0, run = 0, prev: string | null = null;
+  let balancedDays = 0;
   let goalWeekend = false, balanced = false, coffeeBreak = false, hadCaffeine = false;
   const kinds = new Set<string>();
 
@@ -68,7 +70,10 @@ export function computeStats(log: Log): Stats {
       const date = fromKey(k);
       if (date.getDay() === 0 && reached(log, dayKey(addDays(date, -1)))) goalWeekend = true;
       const hours = real.map((d) => new Date(d.t).getHours());
-      if (hours.some((h) => h < 12) && hours.some((h) => h >= 12 && h < 18) && hours.some((h) => h >= 18)) balanced = true;
+      if (hours.some((h) => h < 12) && hours.some((h) => h >= 12 && h < 18) && hours.some((h) => h >= 18)) {
+        balanced = true;
+        balancedDays++;
+      }
     }
   }
 
@@ -85,6 +90,7 @@ export function computeStats(log: Log): Stats {
     maxPct,
     goalWeekend,
     balancedGoalDay: balanced,
+    balancedDays,
     kindsTried: kinds.size,
     coffeeBreak,
   };

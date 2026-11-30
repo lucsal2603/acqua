@@ -1,3 +1,4 @@
+import { withPrep } from './model';
 import type { Settings } from './model';
 
 const MIN = 60_000;
@@ -83,7 +84,7 @@ function absenceMessages(streak: number, goalGlasses: number): { day: number; ho
       title: 'Oggi non hai ancora segnato niente',
       body:
         streak > 1
-          ? `Hai una serie di ${streak} giorni: un paio di bicchieri e la tieni viva.`
+          ? `Hai una serie di ${streak} giorni. Se oggi hai già bevuto, segnalo in due tocchi.`
           : `Com’è andata con l’acqua? Bastano due tocchi per segnare i bicchieri di oggi.`,
     },
     { day: 2, hour: 11, title: 'Sono due giorni che non ci vediamo', body: `Il tuo obiettivo di ${goalGlasses} bicchieri ti aspetta. Inizia con uno.` },
@@ -110,16 +111,20 @@ export function buildReminders(
   const dayAt = (i: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
   const list: Reminder[] = [];
 
-  // oggi: ogni volta che "tocca" bere
-  for (const date of todaySips(now, lastDrinkT, total, goal, s)) {
-    const behind = expectedBy(date, goal, s) - total;
-    list.push({
-      date,
-      kind: 'sip',
-      title: 'È ora di un bicchiere d’acqua 💧',
-      body: behind > goal * 0.2 ? `Sei un po’ indietro: per rimetterti in pari servono ${g(behind)}.` : `Te ne mancano ${g(goal - total)} per oggi.`,
-    });
-  }
+  // Toni sempre gentili: nessun "sei indietro", nessun senso di colpa. Si alternano per non stancare.
+  const vessel = s.containers[0];
+  const sipLines = (left: number) => [
+    { title: 'Un bicchiere d’acqua?', body: `Ne mancano circa ${g(left)} per oggi.` },
+    { title: 'Pausa acqua', body: vessel ? `Qualche sorso ${withPrep('da', vessel.name)} e sei a posto per un po’.` : 'Un bicchiere adesso, poi torni a quello che stavi facendo.' },
+    { title: 'Un sorso, adesso', body: 'Piccole pause regolari funzionano meglio di tanta acqua tutta insieme.' },
+  ];
+
+  // oggi: ogni volta che "tocca" bere (a obiettivo raggiunto, todaySips è vuoto: niente promemoria)
+  todaySips(now, lastDrinkT, total, goal, s).forEach((date, j) => {
+    const left = Math.max(goal - total - j * SIP, SIP);
+    const line = sipLines(left)[j % 3];
+    list.push({ date, kind: 'sip', title: line.title, body: line.body });
+  });
 
   // domani: promemoria normali (si può bere anche senza aprire l'app)
   const absence = s.absenceNudges ? absenceMessages(streak, Math.round(goal / 250)) : [];
@@ -127,12 +132,8 @@ export function buildReminders(
   daySips(dayAt(1), goal, s).forEach((date, j) => {
     // niente promemoria a ridosso del messaggio di assenza
     if (nudge1 && Math.abs(date.getTime() - atHour(dayAt(1), nudge1.hour).getTime()) < 45 * MIN) return;
-    list.push({
-      date,
-      kind: 'sip',
-      title: j === 0 ? 'Buongiorno 💧' : 'È ora di un bicchiere d’acqua 💧',
-      body: j === 0 ? 'Inizia la giornata con un bicchiere d’acqua.' : 'Un bicchiere adesso e resti in pari.',
-    });
+    const line = j === 0 ? { title: 'Buongiorno', body: 'Si comincia con un bicchiere d’acqua.' } : sipLines(goal - j * SIP)[j % 3];
+    list.push({ date, kind: 'sip', title: line.title, body: line.body });
   });
 
   // assenza: un solo messaggio al giorno, dal giorno dopo in poi (i promemoria normali si fermano)
@@ -145,13 +146,13 @@ export function buildReminders(
 
   // riepilogo serale: oggi (se non fatto) e domani
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  for (let i = s.recapDone === todayKey ? 1 : 0; i <= 1; i++) {
+  for (let i = s.recapDone === todayKey ? 1 : 0; s.recapReminder && i <= 1; i++) {
     list.push({
       date: atHour(dayAt(i), s.sleepHour - 1.5),
       kind: 'recap',
       recap: true,
       title: 'Riepilogo di oggi',
-      body: 'Quante volte hai riempito la borraccia? Tre tocchi e sei aggiornato.',
+      body: 'Hai bevuto qualcosa che non hai segnato? Lo aggiungi in pochi tocchi.',
     });
   }
 

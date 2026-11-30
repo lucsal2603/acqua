@@ -73,7 +73,7 @@ export default function Traguardi() {
                     {stats.streak === 1 ? 'giorno di fila' : 'giorni di fila'}
                   </T>
                 </View>
-                <T variant="label">Record · {stats.bestStreak} giorni</T>
+                <T variant="label">Record: {stats.bestStreak} giorni</T>
               </View>
             </View>
             <View style={styles.weekRow}>
@@ -118,7 +118,7 @@ export default function Traguardi() {
                   </T>
                   <View style={{ flex: 1 }} />
                   {d ? (
-                    <T variant="label" size={10} color={C.dot} style={{ marginTop: 12 }}>
+                    <T variant="label" size={12} color={C.dot} style={{ marginTop: 12 }}>
                       {d.getDate()} {monthName(d.getMonth()).slice(0, 3)} {d.getFullYear()}
                     </T>
                   ) : (
@@ -126,7 +126,7 @@ export default function Traguardi() {
                       <View style={styles.progressTrack}>
                         <View style={[styles.progressFill, { width: `${pr * 100}%` }]} />
                       </View>
-                      <T variant="label" size={10} style={{ marginTop: 6 }}>
+                      <T variant="label" size={12} style={{ marginTop: 6 }}>
                         {tot > 1 ? `${cur} / ${tot}` : 'Da sbloccare'}
                       </T>
                     </View>
