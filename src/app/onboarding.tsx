@@ -14,7 +14,7 @@ import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { useRepeatPress } from '@/components/useRepeatPress';
 import { Water } from '@/components/Water';
-import { capacityLabel, SIZES } from '@/components/ContainerForm';
+import { bottleType, capacityLabel, isBottle, sizesFor } from '@/components/ContainerForm';
 import { DrinkArt } from '@/components/DrinkArt';
 import { computeGoal, Needs, NEEDS, RESTRICTION_NOTE, Sex, SEXES, sweatLimitKg } from '@/lib/goal';
 import { glassPhrase } from '@/lib/drinks';
@@ -110,7 +110,7 @@ export default function Onboarding() {
   const forward = () => {
     if (step === 'style') {
       // i contenitori proposti seguono le risposte (quelli già modificati restano)
-      const fresh = draftsFor(style).map((d) => drafts.find((x) => x.type === d.type) ?? d);
+      const fresh = draftsFor(style).map((d) => drafts.find((x) => x.type === d.type || (isBottle(x.type) && isBottle(d.type))) ?? d);
       setDrafts(fresh);
       go(fresh.length ? 'containers' : 'profile');
       return;
@@ -275,10 +275,10 @@ export default function Onboarding() {
                       />
                     </View>
                     <View style={styles.chips}>
-                      {SIZES[d.type].map((o) => {
+                      {sizesFor(d.type).map((o) => {
                         const on = d.ml === o;
                         return (
-                          <PressableScale key={o} onPress={() => setDrafts(drafts.map((x) => (x.id === d.id ? { ...x, ml: o } : x)))} scaleTo={0.92} accessibilityState={{ selected: on }}>
+                          <PressableScale key={o} onPress={() => setDrafts(drafts.map((x) => (x.id === d.id ? { ...x, ml: o, type: isBottle(x.type) ? bottleType(o) : x.type } : x)))} scaleTo={0.92} accessibilityState={{ selected: on }}>
                             <View style={[styles.chip, on && styles.chipOn]}>
                               <T style={[styles.chipText, on && { color: C.white }]}>{capacityLabel(o)}</T>
                             </View>

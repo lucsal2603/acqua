@@ -17,11 +17,17 @@ export const SIZES: Record<VesselType, number[]> = {
   borraccia: [500, 600, 750, 1000, 1500],
 };
 
+/** Le bottiglie vanno dalla piccola da 33 cl a quella da 2 litri: un'unica scelta, la forma segue la capacità. */
+export const BOTTLE_SIZES = [330, 500, 750, 1000, 1500, 2000];
+export const isBottle = (t: VesselType) => t === 'bottiglietta' || t === 'bottiglia';
+export const bottleType = (ml: number): VesselType => (ml >= 1000 ? 'bottiglia' : 'bottiglietta');
+export const sizesFor = (t: VesselType) => (isBottle(t) ? BOTTLE_SIZES : SIZES[t]);
+
 export const capacityLabel = (ml: number) => (ml >= 1000 ? `${String(ml / 1000).replace('.', ',')} L` : `${ml} ml`);
 
 /** Nome, forma e capacità di un contenitore personale. */
 export function ContainerForm({ value, onChange }: { value: Container; onChange: (c: Container) => void }) {
-  const sizes = SIZES[value.type];
+  const sizes = sizesFor(value.type);
   return (
     <View style={{ gap: 14 }}>
       <View>
@@ -48,7 +54,7 @@ export function ContainerForm({ value, onChange }: { value: Container; onChange:
                 onPress={() => {
                   // cambiando forma, se il nome era quello predefinito segue la forma
                   const generic = Object.values(VESSEL_LABEL).includes(value.name);
-                  const ml = SIZES[t].includes(value.ml) ? value.ml : SIZES[t][Math.min(1, SIZES[t].length - 1)];
+                  const ml = sizesFor(t).includes(value.ml) ? value.ml : SIZES[t][Math.min(1, SIZES[t].length - 1)];
                   onChange({ ...value, type: t, ml, name: generic || !value.name ? VESSEL_LABEL[t] : value.name });
                 }}
                 scaleTo={0.94}
@@ -70,7 +76,11 @@ export function ContainerForm({ value, onChange }: { value: Container; onChange:
           {sizes.map((o) => {
             const on = value.ml === o;
             return (
-              <PressableScale key={o} onPress={() => onChange({ ...value, ml: o })} scaleTo={0.92} accessibilityState={{ selected: on }}>
+              <PressableScale key={o} onPress={() => {
+                const type = isBottle(value.type) ? bottleType(o) : value.type;
+                const generic = Object.values(VESSEL_LABEL).includes(value.name);
+                onChange({ ...value, ml: o, type, name: generic ? VESSEL_LABEL[type] : value.name });
+              }} scaleTo={0.92} accessibilityState={{ selected: on }}>
                 <View style={[styles.chip, on && styles.chipOn]}>
                   <T style={[styles.chipText, on && { color: C.white }]}>{capacityLabel(o)}</T>
                 </View>
