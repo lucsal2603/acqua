@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_SPACE } from '@/components/AppTabs';
@@ -18,19 +18,20 @@ import { T } from '@/components/Typo';
 import { useClock } from '@/components/useClock';
 import { useCountUp } from '@/components/useCountUp';
 import { WeekStrip } from '@/components/WeekStrip';
-import { BEVERAGES, bev, bevArt, caffeineOf, drinkArt, portionArt, DrinkKind, finishLabel, GLASS_ML, glasses, hydration, portionPhrase, waterPortions } from '@/lib/drinks';
-import { BeverageSheet, PartialSheet, RecapSheet } from '@/components/Sheets';
+import { BEVERAGES, bev, bevArt, caffeineOf, drinkArt, portionArt, DrinkKind, finishLabel, GLASS_ML, glassPhrase, glasses, hydration, isEstimate, levelWord, portionPhrase, quickPortions } from '@/lib/drinks';
+import { BeverageSheet, ContainerSheet, PartialSheet, RecapSheet } from '@/components/Sheets';
 import { dayLong, hhmm, monthName } from '@/lib/format';
+import { article, isFem, VESSEL_ART, withPrep } from '@/lib/model';
 import type { Drink } from '@/lib/model';
 import { todaySips } from '@/lib/plan';
 import { onRecapOpened } from '@/lib/reminders';
 import { intro } from '@/lib/intro';
-import { useSipp } from '@/lib/store';
+import { UndoInfo, useSipp } from '@/lib/store';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 
 export default function Today() {
-  const { total, goal, stats, settings, addDrink, addMany, removeDrink, today, todayDrinks, caffeine, caffeineMax, log, updateSettings } = useSipp();
+  const { total, goal, stats, settings, addDrink, addMany, today, todayDrinks, caffeine, caffeineMax, log, updateSettings, setDayTotal, setContainerLevel, finishContainer, undo: undoAction } = useSipp();
   const insets = useSafeAreaInsets();
   const [size, setSize] = useState({ w: 390, h: 844 });
   const W = size.w;
@@ -47,20 +48,32 @@ export default function Today() {
 
   // bevanda e porzione scelte (niente ml: si sceglie il contenitore)
   const [kind, setKind] = useState<DrinkKind>('acqua');
-  const [portionKey, setPortionKey] = useState('bicchiere');
   const b = bev(kind);
-  const portions = kind === 'acqua' ? waterPortions(settings.containers) : b.portions;
-  const portion = portions.find((p) => p.key === portionKey) ?? portions[0];
+  const quick = quickPortions(settings.quick, settings.quickShown);
+  const containers = kind === 'acqua' ? settings.containers : [];
+  const portions = kind === 'acqua' ? quick : b.portions;
+  // all'inizio è scelto il primo contenitore personale, se c'è; altrimenti il bicchiere
+  const [portionKey, setPortionKey] = useState<string>(settings.containers[0] ? `c:${settings.containers[0].id}` : 'bicchiere');
+  const container = containers.find((c) => `c:${c.id}` === portionKey) ?? null;
+  const portion = portions.find((p) => p.key === portionKey) ?? (container ? null : portions.find((p) => p.key === 'bicchiere') ?? portions[0]);
   const [partial, setPartial] = useState(false);
+  const [levelSheet, setLevelSheet] = useState(false);
   const [picker, setPicker] = useState(false);
   const [heroH, setHeroH] = useState(300);
   const [recap, setRecap] = useState(false);
   const pick = (k: DrinkKind) => {
     setKind(k);
     const nb = bev(k);
-    const list = k === 'acqua' ? waterPortions(settings.containers) : nb.portions;
-    setPortionKey((list.find((p) => p.ml === nb.serving) ?? list[0]).key);
+    if (k === 'acqua') {
+      setPortionKey(settings.containers[0] ? `c:${settings.containers[0].id}` : 'bicchiere');
+      return;
+    }
+    setPortionKey((nb.portions.find((p) => p.ml === nb.serving) ?? nb.portions[0]).key);
   };
+  const tiles = [
+    ...containers.map((c) => ({ key: `c:${c.id}`, label: c.name, art: VESSEL_ART[c.type], level: c.level as number | null, a11y: `${c.name}, ${levelWord(c.level, isFem(c.name)).toLowerCase()}` })),
+    ...portions.map((p) => ({ key: p.key, label: p.label, art: portionArt(kind, p.key), level: null as number | null, a11y: isEstimate(p.key) ? `${p.label}, quantità stimata` : p.label })),
+  ];
 
   // acqua: riempie lo spazio tra la settimana (pieno) e la lastra dei controlli (vuoto)
   const [topLimit, setTopLimit] = useState(insets.top + 130);
@@ -101,42 +114,78 @@ export default function Today() {
 
   // effetti
   const [celebrate, setCelebrate] = useState(false);
-  const [undo, setUndo] = useState<(Drink & { phrase: string }) | null>(null);
+  const [undo, setUndo] = useState<{ info: UndoInfo; phrase: string; art: ReturnType<typeof drinkArt> } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
 
-  const add = (fraction = 1) => {
+  /** effetti comuni dopo una bevuta: bolle, vibrazione, festa se si arriva all'obiettivo, avviso con Annulla */
+  const after = (gained: number, info: UndoInfo, phrase: string, art: ReturnType<typeof drinkArt>) => {
     const before = total;
-    const volume = Math.max(10, Math.round(portion.ml * fraction));
-    const gained = hydration(volume, kind);
-    const d = addDrink(volume, kind);
-    const id = ++seq.current;
-    const batch = makeBubbleBatch(id, W * (0.2 + 0.6 * ((id * 37) % 10) / 10), panelTop - levelFor(pct));
-    setBubbles((x) => [...x, batch]);
-    setTimeout(() => setBubbles((x) => x.filter((z) => z.id !== id)), 2600);
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (before < goal && before + gained >= goal) {
-      setTimeout(() => setCelebrate(true), 900);
-      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (gained > 0) {
+      const id = ++seq.current;
+      const batch = makeBubbleBatch(id, W * (0.2 + 0.6 * ((id * 37) % 10) / 10), panelTop - levelFor(pct));
+      setBubbles((x) => [...x, batch]);
+      setTimeout(() => setBubbles((x) => x.filter((z) => z.id !== id)), 2600);
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (before < goal && before + gained >= goal) {
+        setTimeout(() => setCelebrate(true), 900);
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
     }
-    setUndo({ ...d, phrase: fraction < 1 ? `un po’ ${kind === 'acqua' ? 'd’acqua' : `di ${b.label.toLowerCase()}`}` : portionPhrase(portion, b) });
+    setUndo({ info, phrase, art });
     if (undoTimer.current) clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => setUndo(null), 3800);
+    undoTimer.current = setTimeout(() => setUndo(null), 6000);
   };
 
-  const saveRecap = (counts: Record<string, number>) => {
-    const list = waterPortions(settings.containers);
+  const add = (fraction = 1) => {
+    if (!portion) return;
+    const volume = Math.max(10, Math.round(portion.ml * fraction));
+    const est = isEstimate(portion.key);
+    const d = addDrink(volume, kind, { src: 'quick', est });
+    const phrase =
+      fraction < 1 ? `un po’ ${kind === 'acqua' ? 'd’acqua' : `di ${b.label.toLowerCase()}`}` : est ? 'un sorso, stimato' : portionPhrase(portion, b);
+    after(hydration(volume, kind), { day: today, drinkT: d.t }, phrase, drinkArt(d.ml, d.kind));
+  };
+
+  const finish = () => {
+    if (!container) return;
+    const r = finishContainer(container.id);
+    if (r.drink) after(r.drink.ml, r.undo, `${container.name} finit${isFem(container.name) ? 'a' : 'o'}, circa ${glassPhrase(r.drink.ml)}`, VESSEL_ART[container.type]);
+  };
+
+  const saveLevel = (level: number) => {
+    setLevelSheet(false);
+    if (!container || Math.abs(level - container.level) < 0.01) return;
+    const name = container.name;
+    const art = VESSEL_ART[container.type];
+    setTimeout(() => {
+      const r = setContainerLevel(container.id, level);
+      if (r.drink) after(r.drink.ml, r.undo, `circa ${glassPhrase(r.drink.ml)} ${withPrep('da', name)}`, art);
+      else after(0, r.undo, `${name}: ${levelWord(level, isFem(name)).toLowerCase()}`, art);
+    }, 260);
+  };
+
+  const saveRecap = (items: { ml: number; key: string }[]) => {
     const now0 = Date.now();
-    const drinks: Drink[] = [];
-    for (const p of list) for (let k = 0; k < (counts[p.key] ?? 0); k++) drinks.push({ ml: p.ml, t: now0 - (drinks.length + 1) * 60_000 });
+    const drinks: Drink[] = items.map((it, i) => ({
+      ml: it.ml,
+      t: now0 - (i + 1) * 60_000,
+      src: 'recap',
+      ...(it.key.startsWith('c:') ? { cid: it.key.slice(2) } : {}),
+    }));
     const before = total;
     const gained = drinks.reduce((s2, d) => s2 + d.ml, 0);
     addMany(drinks);
     updateSettings({ recapDone: today });
     setRecap(false);
-    if (drinks.length) {
-      if (before < goal && before + gained >= goal) setTimeout(() => setCelebrate(true), 800);
-    }
+    if (drinks.length && before < goal && before + gained >= goal) setTimeout(() => setCelebrate(true), 800);
+  };
+  const correctTotal = (target: number) => {
+    const before = total;
+    setDayTotal(today, target);
+    updateSettings({ recapDone: today });
+    setRecap(false);
+    if (before < goal && target >= goal) setTimeout(() => setCelebrate(true), 800);
   };
   useEffect(() => onRecapOpened(() => setRecap(true)), []);
   const evening = now.getHours() >= Math.max(18, settings.sleepHour - 4);
@@ -234,31 +283,72 @@ export default function Today() {
               <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
             </View>
           </PressableScale>
-          <Pressable onPress={() => setPartial(true)} hitSlop={8} accessibilityLabel="Solo una parte">
-            <T style={styles.subLink}>Solo una parte?</T>
-          </Pressable>
+          {container ? (
+            <Pressable onPress={() => setLevelSheet(true)} hitSlop={10} style={styles.subLinkHit} accessibilityRole="button" accessibilityLabel={`Quanto ne resta ${withPrep('in', container.name)}?`}>
+              <T style={styles.subLink}>Quanto ne resta?</T>
+            </Pressable>
+          ) : portion && !isEstimate(portion.key) ? (
+            <Pressable onPress={() => setPartial(true)} hitSlop={10} style={styles.subLinkHit} accessibilityRole="button" accessibilityLabel="Ne hai bevuto solo una parte">
+              <T style={styles.subLink}>Solo una parte?</T>
+            </Pressable>
+          ) : null}
         </View>
-        <View style={styles.portions}>
-          {portions.map((p) => {
-            const on = p.key === portion.key;
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEnabled={tiles.length > 4}
+          style={styles.portionsScroll}
+          contentContainerStyle={[styles.portions, tiles.length <= 4 && { flexGrow: 1 }]}
+        >
+          {tiles.map((p) => {
+            const on = p.key === (container ? `c:${container.id}` : portion?.key);
             return (
-              <PressableScale key={p.key} outerStyle={{ flex: 1 }} onPress={() => setPortionKey(p.key)} scaleTo={0.95} haptic="light" accessibilityLabel={p.label}>
+              <PressableScale
+                key={p.key}
+                outerStyle={tiles.length <= 4 ? { flex: 1 } : { width: 78 }}
+                onPress={() => setPortionKey(p.key)}
+                scaleTo={0.95}
+                haptic="light"
+                accessibilityLabel={p.a11y}
+                accessibilityState={{ selected: on }}
+              >
                 <View style={[styles.portion, on && styles.portionOn]}>
-                  <DrinkArt name={portionArt(kind, p.key)} size={34} />
+                  <DrinkArt name={p.art} size={34} />
                   <T style={[styles.portionText, on && { color: C.dot }]} numberOfLines={1}>
                     {p.label}
                   </T>
+                  {p.level !== null ? (
+                    <View style={styles.levelBar}>
+                      <View style={[styles.levelFill, { width: `${Math.max(p.level, 0.04) * 100}%`, opacity: p.level > 0.02 ? 1 : 0.3 }]} />
+                    </View>
+                  ) : null}
                 </View>
               </PressableScale>
             );
           })}
-        </View>
-        <PressableScale onPress={() => add(1)} haptic="medium" accessibilityLabel={finishLabel(portion, b)}>
-          <View style={styles.addBtn}>
-            <T style={styles.addText}>{finishLabel(portion, b)}</T>
-          </View>
-        </PressableScale>
-        {kind !== 'acqua' && caffeineOf(portion.ml, kind) ? (
+        </ScrollView>
+        {container ? (
+          <PressableScale onPress={finish} haptic="medium" accessibilityLabel={`Ho finito ${article(container.name)}`}>
+            <View style={styles.addBtn}>
+              <T style={styles.addText} numberOfLines={1}>Ho finito {article(container.name)}</T>
+            </View>
+          </PressableScale>
+        ) : portion ? (
+          <PressableScale onPress={() => add(1)} haptic="medium" accessibilityLabel={finishLabel(portion, b)}>
+            <View style={styles.addBtn}>
+              <T style={styles.addText}>{finishLabel(portion, b)}</T>
+            </View>
+          </PressableScale>
+        ) : null}
+        {container ? (
+          <T style={[styles.hint, { textAlign: 'center', marginTop: 8 }]}>
+            {container.level > 0.02
+              ? `Ne resta: ${levelWord(container.level, isFem(container.name)).toLowerCase()}`
+              : `${isFem(container.name) ? 'Risulta vuota' : 'Risulta vuoto'}: se l’hai riempit${isFem(container.name) ? 'a' : 'o'} e finit${isFem(container.name) ? 'a' : 'o'}, conta intera`}
+          </T>
+        ) : portion && isEstimate(portion.key) ? (
+          <T style={[styles.hint, { textAlign: 'center', marginTop: 8 }]}>Un sorso è una stima: conta poco, ma conta</T>
+        ) : kind !== 'acqua' && portion && caffeineOf(portion.ml, kind) ? (
           <T style={[styles.hint, { textAlign: 'center', marginTop: 8 }]}>Caffeina {caffeineOf(portion.ml, kind)} mg</T>
         ) : null}
         </Glass>
@@ -266,32 +356,44 @@ export default function Today() {
 
 
       <Toast show={!!undo}>
-        <View style={styles.toastIcon}>{undo ? <DrinkArt name={drinkArt(undo.ml, undo.kind)} size={30} /> : null}</View>
-        <T variant="headline" size={16}>
-          {undo ? `+ ${undo.phrase}` : ''}
+        <View style={styles.toastIcon}>{undo ? <DrinkArt name={undo.art} size={30} /> : null}</View>
+        <T variant="headline" size={15} style={{ flexShrink: 1 }} numberOfLines={2}>
+          {undo ? (undo.info.drinkT !== undefined ? `+ ${undo.phrase}` : undo.phrase) : ''}
         </T>
         <Pressable
           onPress={() => {
-            if (undo) removeDrink(today, undo.t);
+            if (undo) undoAction(undo.info);
             setUndo(null);
           }}
           style={styles.undoBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Annulla l’ultima registrazione"
         >
           <T style={styles.undoText}>Annulla</T>
         </Pressable>
       </Toast>
 
-      <PartialSheet
-        key={`${kind}-${portion.key}-${partial}`}
-        open={partial}
+      {portion ? (
+        <PartialSheet
+          key={`${kind}-${portion.key}-${partial}`}
+          open={partial}
+          bottom={bottomSpace - 6}
+          portion={portion}
+          beverage={b}
+          onClose={() => setPartial(false)}
+          onAdd={(f) => {
+            setPartial(false);
+            setTimeout(() => add(f), 260);
+          }}
+        />
+      ) : null}
+      <ContainerSheet
+        key={`${container?.id}-${levelSheet}`}
+        open={levelSheet}
         bottom={bottomSpace - 6}
-        portion={portion}
-        beverage={b}
-        onClose={() => setPartial(false)}
-        onAdd={(f) => {
-          setPartial(false);
-          setTimeout(() => add(f), 260);
-        }}
+        container={container}
+        onClose={() => setLevelSheet(false)}
+        onSave={saveLevel}
       />
       <BeverageSheet
         open={picker}
@@ -304,7 +406,20 @@ export default function Today() {
           setPicker(false);
         }}
       />
-      <RecapSheet open={recap} bottom={bottomSpace - 6} portions={waterPortions(settings.containers)} onClose={() => setRecap(false)} onSave={saveRecap} />
+      <RecapSheet
+        key={`recap-${recap}`}
+        open={recap}
+        bottom={bottomSpace - 6}
+        portions={quick}
+        containers={settings.containers}
+        totalMl={total}
+        onClose={() => {
+          setRecap(false);
+          updateSettings({ recapDone: today });
+        }}
+        onAdd={saveRecap}
+        onCorrect={correctTotal}
+      />
 
       {celebrate ? <Celebration total={total} goal={goal} onClose={() => setCelebrate(false)} bottom={bottomSpace + 12} /> : null}
     </View>
@@ -329,7 +444,11 @@ const styles = StyleSheet.create({
   bevPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingLeft: 6, paddingRight: 12, borderRadius: 21, backgroundColor: 'rgba(11,18,22,0.06)' },
   bevDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   bevName: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
-  portions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  portionsScroll: { marginTop: 12, marginHorizontal: -16, flexGrow: 0 },
+  portions: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  levelBar: { position: 'absolute', left: 12, right: 12, bottom: 6, height: 3, borderRadius: 2, backgroundColor: 'rgba(11,18,22,0.08)', overflow: 'hidden' },
+  levelFill: { height: 3, borderRadius: 2, backgroundColor: C.dot },
+  subLinkHit: { minHeight: 44, justifyContent: 'center' },
   portion: { height: 70, borderRadius: 20, backgroundColor: 'rgba(11,18,22,0.05)', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 4, borderWidth: 2, borderColor: 'transparent' },
   portionOn: { backgroundColor: C.white, borderColor: C.dot },
   portionText: { fontFamily: F.semibold, fontSize: 12, color: C.ink },

@@ -20,7 +20,10 @@ export type ArtName =
   | 'juice'
   | 'brick'
   | 'can'
-  | 'colaBottle';
+  | 'colaBottle'
+  | 'sip'
+  | 'bigBottle'
+  | 'waterMug';
 
 const shadow = (cx = 24, w = 13) => <Ellipse cx={cx} cy={44.5} rx={w} ry={2.2} fill="rgba(11,18,22,0.10)" />;
 
@@ -398,6 +401,69 @@ export function DrinkArt({ name, size = 32 }: { name: ArtName; size?: number }) 
           <Rect x={15} y={24.5} width={18} height={9} fill="#D2262D" />
           <Path d="M15 30c3-2 6 1.6 9 0s6-1.6 9 0" stroke="#FFFFFF" strokeWidth={1.6} fill="none" />
           <Path d="M17.6 14.5c-.9 1-1.2 2.2-1.2 3.4M17.4 36.5v3" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" opacity={0.6} />
+        </>
+      );
+      break;
+
+    case 'sip':
+      // una goccia sola che cade su un velo d'acqua: la misura più piccola, ed è una stima
+      body = (
+        <>
+          <Defs>
+            <LinearGradient id={`${id}-d`} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#9BDDFF" />
+              <Stop offset="1" stopColor="#1580E6" />
+            </LinearGradient>
+          </Defs>
+          <Ellipse cx={24} cy={41} rx={13} ry={3.2} fill="#BFE6FF" opacity={0.7} />
+          <Ellipse cx={24} cy={41} rx={7.5} ry={1.8} fill="none" stroke="#7CCBFF" strokeWidth={1.2} />
+          <Path d="M24 8.5s-9 10.4-9 16.6a9 9 0 0 0 18 0C33 18.9 24 8.5 24 8.5Z" fill={`url(#${id}-d)`} />
+          <Path d="M19.6 24.6a5 5 0 0 0 2.6 4.6" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" fill="none" opacity={0.85} />
+        </>
+      );
+      break;
+
+    case 'bigBottle':
+      // bottiglia da un litro o più: più alta e stretta, con le costolature
+      body = (
+        <>
+          <Defs>
+            <LinearGradient id={`${id}-b`} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#EAF6FF" />
+              <Stop offset="1" stopColor="#BCDDF6" />
+            </LinearGradient>
+            <LinearGradient id={`${id}-w`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#82D2FF" />
+              <Stop offset="1" stopColor="#1289EA" />
+            </LinearGradient>
+          </Defs>
+          {shadow(24, 8)}
+          <Rect x={20.6} y={1.8} width={6.8} height={3.6} rx={1.1} fill="#1F7FE0" />
+          <Path d="M21.2 5.4h5.6v2.2c0 1.4 4.6 3 4.6 7.4v26a2.6 2.6 0 0 1-2.6 2.6H19.2a2.6 2.6 0 0 1-2.6-2.6V15c0-4.4 4.6-6 4.6-7.4V5.4Z" fill={`url(#${id}-b)`} />
+          <Path d="M17.2 18h13.6v23a2 2 0 0 1-2 2H19.2a2 2 0 0 1-2-2V18Z" fill={`url(#${id}-w)`} />
+          <Path d="M16.6 24.5h14.8M16.6 30.5h14.8M16.6 36.5h14.8" stroke="#FFFFFF" strokeWidth={1.1} opacity={0.5} />
+          <Path d="M19 12.5c-.8.9-1 2-1 3M19 20v19" stroke="#FFFFFF" strokeWidth={1.7} strokeLinecap="round" opacity={0.85} />
+        </>
+      );
+      break;
+
+    case 'waterMug':
+      body = (
+        <>
+          <Defs>
+            <LinearGradient id={`${id}-m`} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#F7F9FB" />
+              <Stop offset="1" stopColor="#CDD5DD" />
+            </LinearGradient>
+          </Defs>
+          {shadow(23, 12)}
+          <Path d="M33 21c4.6-.6 7.6 1.6 7.4 5.4-.2 4-4 6-8.4 5.4" stroke="#DCE2E8" strokeWidth={3.2} fill="none" strokeLinecap="round" />
+          <Path d="M11 16h23v22a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5V16Z" fill={`url(#${id}-m)`} />
+          <Ellipse cx={22.5} cy={16} rx={11.5} ry={2.8} fill="#EEF2F5" />
+          <Ellipse cx={22.5} cy={16.6} rx={9.8} ry={2} fill="#5CC2FF" />
+          <Ellipse cx={20.5} cy={16.2} rx={3.4} ry={0.6} fill="#C9EDFF" opacity={0.9} />
+          <Path d="M14 20.5v17" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" opacity={0.9} />
+          <Rect x={11} y={30} width={23} height={3.4} fill="#22A2FF" opacity={0.85} />
         </>
       );
       break;

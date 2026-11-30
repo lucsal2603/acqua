@@ -1,5 +1,5 @@
 import { addDays, dayKey, fromKey } from './dates';
-import { caffeineOfDay, Log, sumDay } from './model';
+import { caffeineOfDay, Log, realDrinks, sumDay } from './model';
 
 export type Stats = {
   totalMl: number;
@@ -46,10 +46,11 @@ export function computeStats(log: Log): Stats {
     const day = log[k];
     const total = sumDay(day);
     totalMl += total;
-    drinks += day.drinks.length;
-    maxDrinks = Math.max(maxDrinks, day.drinks.length);
+    const real = realDrinks(day);
+    drinks += real.length;
+    maxDrinks = Math.max(maxDrinks, real.length);
     if (day.goal > 0) maxPct = Math.max(maxPct, total / day.goal);
-    for (const d of day.drinks) {
+    for (const d of real) {
       kinds.add(d.kind ?? 'acqua');
       const dt = new Date(d.t);
       earliest = Math.min(earliest, dt.getHours() * 60 + dt.getMinutes());
@@ -66,7 +67,7 @@ export function computeStats(log: Log): Stats {
       prev = k;
       const date = fromKey(k);
       if (date.getDay() === 0 && reached(log, dayKey(addDays(date, -1)))) goalWeekend = true;
-      const hours = day.drinks.map((d) => new Date(d.t).getHours());
+      const hours = real.map((d) => new Date(d.t).getHours());
       if (hours.some((h) => h < 12) && hours.some((h) => h >= 12 && h < 18) && hours.some((h) => h >= 18)) balanced = true;
     }
   }

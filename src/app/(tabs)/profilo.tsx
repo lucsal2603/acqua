@@ -12,7 +12,11 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
-import { BEVERAGES, bevArt, caffeineLimit, portionArt } from '@/lib/drinks';
+import { BEVERAGES, bevArt, caffeineLimit, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
+import { capacityLabel, ContainerForm } from '@/components/ContainerForm';
+import { Sheet } from '@/components/Sheets';
+import { blankContainer, Container, isFem, QUICK_KEYS, VESSEL_ART } from '@/lib/model';
+import { pickBackup, shareBackup } from '@/lib/backupFile';
 import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
 import { ACTIVITIES, NEEDS } from '@/lib/goal';
@@ -21,17 +25,68 @@ import { askNotificationPermission, sendTestNotification, TestResult } from '@/l
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
-const CONTAINER_OPTIONS: { key: 'bicchiere' | 'bottiglietta' | 'borraccia'; label: string; icon: 'glass' | 'bottle' | 'flask'; options: number[] }[] = [
-  { key: 'bicchiere', label: 'Il tuo bicchiere', icon: 'glass', options: [200, 250, 300, 350] },
-  { key: 'bottiglietta', label: 'La tua bottiglietta', icon: 'bottle', options: [330, 500, 750] },
-  { key: 'borraccia', label: 'La tua borraccia', icon: 'flask', options: [500, 750, 1000, 1500] },
-];
+/** Misure proposte per gli oggetti rapidi (il sorso è una stima, si regola poco). */
+const QUICK_SIZES: Record<QuickKey, number[]> = {
+  sorso: [20, 30, 50],
+  bicchiere: [200, 250, 300, 350],
+  tazza: [200, 250, 350],
+  bottiglietta: [330, 500, 750],
+  bottiglia: [1000, 1500, 2000],
+  borraccia: [500, 750, 1000],
+};
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 export default function Profilo() {
   const insets = useSafeAreaInsets();
-  const { settings: s, updateSettings, goal, breakdown, total, stats, resetAll } = useSipp();
+  const { settings: s, updateSettings, goal, breakdown, total, stats, resetAll, saveContainer, deleteContainer, exportBackup, importBackup } = useSipp();
+  const [editing, setEditing] = useState<Container | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const openEditor = (c?: Container) => {
+    setEditing(c ?? blankContainer());
+    setEditOpen(true);
+  };
+  const isNew = !!editing && !s.containers.some((c) => c.id === editing.id);
+  const toggleQuick = (k: QuickKey) => {
+    const on = s.quickShown.includes(k);
+    if (on && s.quickShown.length <= 1) return; // almeno un oggetto resta
+    const next = on ? s.quickShown.filter((x) => x !== k) : QUICK_KEYS.filter((x) => x === k || s.quickShown.includes(x));
+    updateSettings({ quickShown: next });
+  };
+  const doExport = async () => {
+    try {
+      const r = await shareBackup(exportBackup());
+      setBackupMsg(r === 'ok' ? 'Backup pronto: conservalo dove preferisci (File, Drive, email).' : 'La condivisione non è disponibile su questo dispositivo.');
+    } catch {
+      setBackupMsg('Non è stato possibile creare il backup. Riprova.');
+    }
+  };
+  const doImport = async () => {
+    try {
+      const text = await pickBackup();
+      if (text == null) return;
+      const go = async () => {
+        try {
+          await importBackup(text);
+          setBackupMsg('Dati ripristinati.');
+        } catch (e) {
+          setBackupMsg(e instanceof Error ? e.message : 'File non valido.');
+        }
+      };
+      const q = 'I dati attuali verranno sostituiti da quelli del backup.';
+      if (Platform.OS === 'web') {
+        if (window.confirm(q)) await go();
+      } else {
+        Alert.alert('Ripristina il backup', q, [
+          { text: 'Annulla', style: 'cancel' },
+          { text: 'Ripristina', style: 'destructive', onPress: go },
+        ]);
+      }
+    } catch {
+      setBackupMsg('Non è stato possibile leggere il file.');
+    }
+  };
   const shownGoal = useCountUp(goal, 600);
   const manual = s.manualGoal != null;
   const plan = sipPlan(goal, s);
@@ -87,7 +142,7 @@ export default function Profilo() {
             </T>
             <View style={styles.breakdown}>
               {manual ? (
-                <Line k="Impostato a mano" v={`${ml(goal)} ml`} />
+                <Line k={s.weightSkipped ? 'Scelto da te (peso non indicato)' : 'Impostato a mano'} v={`${ml(goal)} ml`} />
               ) : (
                 <>
                   <Line k={`Peso · ${s.weightKg} kg × 33 ml`} v={`${ml(breakdown.base)}`} />
@@ -101,8 +156,16 @@ export default function Profilo() {
 
         <Section title="Corpo e attività" delay={stagger * 2}>
           <Glass radius={26} style={styles.card}>
-            <Row title="Peso" first>
-              <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
+            <Row title="Peso" first hint={s.weightSkipped ? 'Non indicato: l’obiettivo lo scegli tu.' : undefined}>
+              {s.weightSkipped ? (
+                <PressableScale onPress={() => updateSettings({ weightSkipped: false, manualGoal: null })} scaleTo={0.94}>
+                  <View style={styles.smallBtn}>
+                    <T style={styles.smallBtnText}>Indica</T>
+                  </View>
+                </PressableScale>
+              ) : (
+                <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
+              )}
             </Row>
             <View style={styles.activityGrid}>
               {ACTIVITIES.map((a) => {
@@ -123,30 +186,65 @@ export default function Profilo() {
         <Section title="I tuoi contenitori" delay={stagger * 2.5}>
           <Glass radius={26} style={styles.card}>
             <T variant="body" size={13} color={C.muted} style={{ paddingTop: 14, lineHeight: 18 }}>
-              Imposta una volta quanto contengono: poi ti basta toccare “Ho finito la borraccia”.
+              La borraccia o la bottiglia che usi ogni giorno. Lo imposti una volta, poi segni solo quanto ne resta.
             </T>
-            {CONTAINER_OPTIONS.map((c, i) => (
-              <View key={c.key} style={[styles.contRow, i > 0 && styles.contBorder]}>
-                <View style={styles.contHead}>
-                  <DrinkArt name={portionArt('acqua', c.key)} size={30} />
+            {s.containers.map((c, i) => (
+              <Pressable key={c.id} onPress={() => openEditor(c)} style={[styles.contRow, styles.contItem, i >= 0 && styles.contBorder]} accessibilityRole="button" accessibilityLabel={`${c.name}, ${capacityLabel(c.ml)}. Modifica`}>
+                <DrinkArt name={VESSEL_ART[c.type]} size={34} />
+                <View style={{ flex: 1 }}>
                   <T variant="headline" size={16}>
-                    {c.label}
+                    {c.name}
+                  </T>
+                  <T variant="body" size={13} color={C.muted}>
+                    {capacityLabel(c.ml)}, circa {glassPhrase(c.ml)}. Ora: {levelWord(c.level, isFem(c.name)).toLowerCase()}
                   </T>
                 </View>
-                <View style={styles.contChips}>
-                  {c.options.map((o) => {
-                    const on = s.containers[c.key] === o;
-                    return (
-                      <PressableScale key={o} onPress={() => updateSettings({ containers: { ...s.containers, [c.key]: o } })} scaleTo={0.92}>
-                        <View style={[styles.contChip, on && styles.contChipOn]}>
-                          <T style={[styles.contChipText, on && { color: C.white }]}>{o >= 1000 ? `${String(o / 1000).replace('.', ',')} L` : `${o} ml`}</T>
-                        </View>
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              </View>
+                <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
+              </Pressable>
             ))}
+            <Pressable onPress={() => openEditor()} style={[styles.contRow, styles.contItem, styles.contBorder]} accessibilityRole="button">
+              <View style={styles.addRound}>
+                <Icon name="plus" size={16} color={C.white} stroke={2.2} />
+              </View>
+              <T style={styles.addLink}>{s.containers.length ? 'Aggiungi un altro contenitore' : 'Aggiungi il tuo contenitore'}</T>
+            </Pressable>
+          </Glass>
+        </Section>
+
+        <Section title="Oggetti rapidi" delay={stagger * 2.7}>
+          <Glass radius={26} style={styles.card}>
+            <T variant="body" size={13} color={C.muted} style={{ paddingTop: 14, lineHeight: 18 }}>
+              Quelli che vedi in Oggi. Scegli quali mostrare e quanto contengono di solito.
+            </T>
+            {QUICK_KEYS.map((k, i) => {
+              const on = s.quickShown.includes(k);
+              return (
+                <View key={k} style={[styles.contRow, i > 0 && styles.contBorder]}>
+                  <View style={styles.contHead}>
+                    <DrinkArt name={QUICK_INFO[k].art} size={30} />
+                    <T variant="headline" size={16} style={{ flex: 1 }}>
+                      {QUICK_INFO[k].label}
+                      {k === 'sorso' ? <T variant="body" size={13} color={C.muted}>  stima</T> : null}
+                    </T>
+                    <Toggle value={on} onChange={() => toggleQuick(k)} />
+                  </View>
+                  {on ? (
+                    <View style={styles.contChips}>
+                      {QUICK_SIZES[k].map((o) => {
+                        const sel = s.quick[k] === o;
+                        return (
+                          <PressableScale key={o} onPress={() => updateSettings({ quick: { ...s.quick, [k]: o } })} scaleTo={0.92} accessibilityState={{ selected: sel }}>
+                            <View style={[styles.contChip, sel && styles.contChipOn]}>
+                              <T style={[styles.contChipText, sel && { color: C.white }]}>{capacityLabel(o)}</T>
+                            </View>
+                          </PressableScale>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </Glass>
         </Section>
 
@@ -261,6 +359,25 @@ export default function Profilo() {
           </Glass>
         </Section>
 
+        <Section title="I tuoi dati" delay={stagger * 6.5}>
+          <Glass radius={26} style={styles.card}>
+            <Row title="Esporta un backup" hint="Un file con storico, contenitori e impostazioni. I dati restano solo sul tuo dispositivo: nessun account, nessun server." first>
+              <PressableScale onPress={doExport} scaleTo={0.94}>
+                <View style={styles.smallBtn}>
+                  <T style={styles.smallBtnText}>Esporta</T>
+                </View>
+              </PressableScale>
+            </Row>
+            <Row title="Ripristina da un backup" hint={backupMsg ?? 'Sostituisce i dati attuali con quelli del file.'}>
+              <PressableScale onPress={doImport} scaleTo={0.94}>
+                <View style={[styles.smallBtn, { backgroundColor: 'rgba(10,149,255,0.12)' }]}>
+                  <T style={[styles.smallBtnText, { color: C.dot }]}>Scegli file</T>
+                </View>
+              </PressableScale>
+            </Row>
+          </Glass>
+        </Section>
+
         <Reveal delay={stagger * 7} style={{ marginTop: 28, alignItems: 'center' }}>
           <Pressable onPress={confirmReset} hitSlop={10}>
             <T style={styles.reset}>Cancella tutti i dati</T>
@@ -270,6 +387,49 @@ export default function Profilo() {
           </T>
         </Reveal>
       </ScrollView>
+
+      <Sheet
+        open={editOpen}
+        bottom={insets.bottom + TAB_BAR_SPACE - 6}
+        onClose={() => setEditOpen(false)}
+        title={
+          <T variant="title" size={26} style={{ lineHeight: 30 }}>
+            {isNew ? 'Nuovo contenitore' : 'Il tuo contenitore'}
+            <T variant="title" size={26} color={C.dot}>.</T>
+          </T>
+        }
+      >
+        {editing ? <ContainerForm value={editing} onChange={setEditing} /> : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+          {!isNew && editing ? (
+            <PressableScale
+              outerStyle={{ flex: 1 }}
+              onPress={() => {
+                deleteContainer(editing.id);
+                setEditOpen(false);
+              }}
+              scaleTo={0.96}
+              accessibilityLabel={`Elimina ${editing.name}`}
+            >
+              <View style={[styles.sheetBtn, { backgroundColor: 'rgba(224,64,64,0.1)' }]}>
+                <T style={[styles.sheetBtnText, { color: C.danger }]}>Elimina</T>
+              </View>
+            </PressableScale>
+          ) : null}
+          <PressableScale
+            outerStyle={{ flex: 1.5 }}
+            onPress={() => {
+              if (editing) saveContainer({ ...editing, name: editing.name.trim() || 'Borraccia' });
+              setEditOpen(false);
+            }}
+            haptic="medium"
+          >
+            <View style={[styles.sheetBtn, { backgroundColor: C.dot }]}>
+              <T style={[styles.sheetBtnText, { color: C.white }]}>{isNew ? 'Aggiungi' : 'Salva'}</T>
+            </View>
+          </PressableScale>
+        </View>
+      </Sheet>
     </View>
   );
 }
@@ -345,6 +505,13 @@ const styles = StyleSheet.create({
   testBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: C.dot },
   testText: { fontFamily: F.semibold, fontSize: 14, color: C.white },
   contRow: { paddingVertical: 14, gap: 10 },
+  contItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  addRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  addLink: { fontFamily: F.semibold, fontSize: 16, color: C.dot },
+  smallBtn: { height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  smallBtnText: { fontFamily: F.semibold, fontSize: 14, color: C.white },
+  sheetBtn: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  sheetBtnText: { fontFamily: F.semibold, fontSize: 17 },
   contBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
   contHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   contChips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

@@ -71,19 +71,30 @@ export const caffeineOf = (ml: number, k?: DrinkKind) => {
   return b.caffeine ? Math.round((b.caffeine * ml) / b.serving) : 0;
 };
 
-/** I contenitori d'acqua dell'utente, con le capacità impostate nel Profilo. */
-export function waterPortions(c: { bicchiere: number; bottiglietta: number; borraccia: number }): Portion[] {
-  return [
-    P('bicchiere', 'Bicchiere', c.bicchiere, 'glass', 'un bicchiere'),
-    P('bottiglietta', 'Bottiglietta', c.bottiglietta, 'bottle', 'una bottiglietta'),
-    P('borraccia', 'Borraccia', c.borraccia, 'flask', 'una borraccia'),
-  ];
+export type QuickKey = 'sorso' | 'bicchiere' | 'tazza' | 'bottiglietta' | 'bottiglia' | 'borraccia';
+
+export const QUICK_INFO: Record<QuickKey, { label: string; phrase: string; art: ArtName; icon: IconName }> = {
+  sorso: { label: 'Sorso', phrase: 'un sorso', art: 'sip', icon: 'drop' },
+  bicchiere: { label: 'Bicchiere', phrase: 'un bicchiere', art: 'glass', icon: 'glass' },
+  tazza: { label: 'Tazza', phrase: 'una tazza', art: 'waterMug', icon: 'cup' },
+  bottiglietta: { label: 'Bottiglietta', phrase: 'una bottiglietta', art: 'bottle', icon: 'bottle' },
+  bottiglia: { label: 'Bottiglia', phrase: 'una bottiglia', art: 'bigBottle', icon: 'bottle' },
+  borraccia: { label: 'Borraccia', phrase: 'una borraccia', art: 'flask', icon: 'flask' },
+};
+
+/** Gli oggetti rapidi per l'acqua, con le capacità scelte dall'utente. */
+export function quickPortions(sizes: Record<QuickKey, number>, shown: QuickKey[]): Portion[] {
+  return shown.map((k) => P(k, QUICK_INFO[k].label, sizes[k], QUICK_INFO[k].icon, QUICK_INFO[k].phrase));
 }
+
+/** Il sorso non si misura: è una stima, e lo diciamo. */
+export const isEstimate = (portionKey: string) => portionKey === 'sorso';
 
 /** Testo del pulsante principale: "Ho bevuto un bicchiere", "Ho finito la borraccia". */
 export function finishLabel(p: Portion, b: Beverage): string {
   if (b.key !== 'acqua') return `Aggiungi ${p.phrase}`;
-  if (p.key === 'bicchiere') return 'Ho bevuto un bicchiere';
+  if (p.key === 'sorso') return 'Ho bevuto un sorso';
+  if (p.key === 'bicchiere' || p.key === 'tazza') return `Ho bevuto ${p.phrase}`;
   return `Ho finito la ${p.label.toLowerCase()}`;
 }
 
@@ -121,10 +132,8 @@ const BEV_ART: Record<DrinkKind, ArtName> = {
 export const bevArt = (k?: DrinkKind): ArtName => BEV_ART[k ?? 'acqua'];
 
 export function portionArt(k: DrinkKind, portionKey: string): ArtName {
+  if (k === 'acqua' && portionKey in QUICK_INFO) return QUICK_INFO[portionKey as QuickKey].art;
   const map: Record<string, ArtName> = {
-    'acqua:bicchiere': 'glass',
-    'acqua:bottiglietta': 'bottle',
-    'acqua:borraccia': 'flask',
     'espresso:doppio': 'doppio',
     'latte:bicchiere': 'milkGlass',
     'latte:tazza': 'mug',
@@ -136,7 +145,29 @@ export function portionArt(k: DrinkKind, portionKey: string): ArtName {
 
 /** Illustrazione di un sorso registrato (per l'acqua si deduce dal volume). */
 export function drinkArt(ml: number, k?: DrinkKind): ArtName {
-  if (!k || k === 'acqua') return ml <= 300 ? 'glass' : ml <= 600 ? 'bottle' : 'flask';
+  if (!k || k === 'acqua') return ml < 80 ? 'sip' : ml <= 300 ? 'glass' : ml <= 600 ? 'bottle' : ml <= 800 ? 'flask' : 'bigBottle';
   if (k === 'espresso' && ml >= 60) return 'doppio';
   return bevArt(k);
+}
+
+/** 380 ml -> "un bicchiere e mezzo": a mezzi bicchieri, mai ml. */
+export function glassPhrase(mlValue: number): string {
+  const halves = Math.round((mlValue / GLASS_ML) * 2);
+  if (halves <= 0) return mlValue > 0 ? 'qualche sorso' : 'niente';
+  if (halves === 1) return 'mezzo bicchiere';
+  const whole = Math.floor(halves / 2);
+  const half = halves % 2 === 1;
+  const base = whole === 1 ? 'un bicchiere' : `${whole} bicchieri`;
+  return half ? `${base} e mezzo` : base;
+}
+
+/** "Piena", "Tre quarti", "Metà"... per leggere un livello senza guardare il colore */
+export function levelWord(level: number, fem = true): string {
+  const e = fem ? 'a' : 'o';
+  if (level >= 0.95) return `Pien${e}`;
+  if (level >= 0.7) return 'Tre quarti';
+  if (level >= 0.4) return 'Metà';
+  if (level >= 0.12) return 'Un quarto';
+  if (level > 0.02) return `Quasi vuot${e}`;
+  return `Vuot${e}`;
 }

@@ -5,12 +5,19 @@ import { Achievement, ACHIEVEMENTS, isUnlocked } from './achievements';
 import { dayKey } from './dates';
 import { computeGoal, GoalBreakdown } from './goal';
 import { caffeineLimit, DrinkKind } from './drinks';
-import { caffeineOfDay, DEFAULT_SETTINGS, Drink, Log, Settings, sumDay, Unlocked } from './model';
+import { caffeineOfDay, cleanLog, Container, DEFAULT_SETTINGS, Drink, Log, makeBackup, migrateSettings, readBackup, Settings, sumDay, Unlocked } from './model';
 import { syncReminders } from './reminders';
 import { computeStats, Stats } from './stats';
 import { pullWidgetDrinks, pushWidget } from './widget';
 
+// Le chiavi restano "v2": lo schema dentro è versionato (settings.schema) e migrato al caricamento.
 const K = { settings: 'sipp.v2.settings', log: 'sipp.v2.log', unlocked: 'sipp.v2.unlocked' };
+
+/** Opzioni di una bevuta: origine, contenitore, stima, orario (per gli inserimenti a posteriori). */
+export type DrinkExtra = Pick<Drink, 'src' | 'cid' | 'est'> & { t?: number };
+
+/** Ciò che serve per annullare l'ultima azione. */
+export type UndoInfo = { day: string; drinkT?: number; container?: Container };
 
 type Store = {
   ready: boolean;
@@ -29,11 +36,24 @@ type Store = {
   stats: Stats;
   celebrations: Achievement[];
   consumeCelebration: () => void;
-  addDrink: (ml: number, kind?: DrinkKind) => Drink;
+  addDrink: (ml: number, kind?: DrinkKind, extra?: DrinkExtra) => Drink;
   addMany: (drinks: Drink[]) => void;
   removeDrink: (day: string, t: number) => void;
   restoreDrink: (day: string, d: Drink) => void;
+  /** modifica una voce (quantità, bevanda, orario: se cambia giorno la sposta) */
+  updateDrink: (day: string, t: number, patch: Partial<Pick<Drink, 'ml' | 'kind' | 't'>>) => void;
+  /** porta il totale di un giorno a `targetMl` con una voce di correzione */
+  setDayTotal: (day: string, targetMl: number) => number;
+  /** contenitori personali */
+  setContainerLevel: (id: string, level: number) => { drink: Drink | null; undo: UndoInfo };
+  finishContainer: (id: string) => { drink: Drink | null; undo: UndoInfo };
+  refillContainer: (id: string, level?: number) => UndoInfo;
+  saveContainer: (c: Container) => void;
+  deleteContainer: (id: string) => void;
+  undo: (u: UndoInfo) => void;
   updateSettings: (patch: Partial<Settings>) => void;
+  exportBackup: () => string;
+  importBackup: (text: string) => Promise<void>;
   resetAll: () => Promise<void>;
 };
 
@@ -56,6 +76,18 @@ function insertDrinks(log: Log, drinks: Drink[], goal: number): Log {
   }
   return next;
 }
+
+/** Un orario libero nel registro: due voci non possono avere lo stesso istante. */
+function freeTime(log: Log, t: number): number {
+  const day = log[dayKey(new Date(t))];
+  let x = Math.round(t);
+  while (day?.drinks.some((d) => d.t === x)) x += 1;
+  return x;
+}
+
+const clamp01 = (n: number) => Math.min(Math.max(n, 0), 1);
+/** i livelli scattano a quarti di contenitore? no: si tiene la precisione del dito, arrotondata al 5% */
+const snap = (n: number) => Math.round(clamp01(n) * 20) / 20;
 
 export function SippProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -106,12 +138,21 @@ export function SippProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       const [s, l, u] = await Promise.all([K.settings, K.log, K.unlocked].map((k) => AsyncStorage.getItem(k)));
-      const st: Settings = s ? { ...DEFAULT_SETTINGS, ...JSON.parse(s) } : DEFAULT_SETTINGS;
-      const lg: Log = l ? JSON.parse(l) : {};
+      // dati rotti o di versioni precedenti: si migrano senza perdere nulla
+      const parse = (x: string | null) => {
+        try {
+          return x ? JSON.parse(x) : null;
+        } catch {
+          return null;
+        }
+      };
+      const st: Settings = s ? migrateSettings(parse(s)) : DEFAULT_SETTINGS;
+      const lg: Log = cleanLog(parse(l));
+      if (s) AsyncStorage.setItem(K.settings, JSON.stringify(st));
       settingsRef.current = st;
       setSettings(st);
       setLaunchOnboarded(st.onboarded);
-      unlockedRef.current = u ? JSON.parse(u) : {};
+      unlockedRef.current = parse(u) ?? {};
       setUnlocked(unlockedRef.current);
       // al primo caricamento i traguardi già maturati si sbloccano in silenzio
       commitLog(insertDrinks(lg, await pullWidgetDrinks(), goalOf(st)), false);
@@ -150,8 +191,13 @@ export function SippProvider({ children }: { children: ReactNode }) {
   }, [ready, settings, goal, total, today, stats.streak, todayDrinks, openTick]);
 
   const addDrink = useCallback(
-    (ml: number, kind?: DrinkKind) => {
-      const d: Drink = kind && kind !== 'acqua' ? { ml, t: Date.now(), kind } : { ml, t: Date.now() };
+    (ml: number, kind?: DrinkKind, extra?: DrinkExtra) => {
+      const t = freeTime(logRef.current, extra?.t ?? Date.now());
+      const d: Drink = { ml: Math.round(ml), t };
+      if (kind && kind !== 'acqua') d.kind = kind;
+      if (extra?.src) d.src = extra.src;
+      if (extra?.cid) d.cid = extra.cid;
+      if (extra?.est) d.est = true;
       setToday(dayKey());
       commitLog(insertDrinks(logRef.current, [d], goalOf(settingsRef.current)));
       return d;
@@ -163,7 +209,13 @@ export function SippProvider({ children }: { children: ReactNode }) {
     (drinks: Drink[]) => {
       if (!drinks.length) return;
       setToday(dayKey());
-      commitLog(insertDrinks(logRef.current, drinks, goalOf(settingsRef.current)));
+      let l = logRef.current;
+      const fixed = drinks.map((d) => {
+        const x = { ...d, t: freeTime(l, d.t) };
+        l = insertDrinks(l, [x], goalOf(settingsRef.current));
+        return x;
+      });
+      commitLog(insertDrinks(logRef.current, fixed, goalOf(settingsRef.current)));
     },
     [commitLog]
   );
@@ -182,6 +234,116 @@ export function SippProvider({ children }: { children: ReactNode }) {
     [commitLog]
   );
 
+  const updateDrink = useCallback(
+    (day: string, t: number, patch: Partial<Pick<Drink, 'ml' | 'kind' | 't'>>) => {
+      const l = logRef.current;
+      const old = l[day]?.drinks.find((x) => x.t === t);
+      if (!old) return;
+      const without: Log = { ...l, [day]: { ...l[day], drinks: l[day].drinks.filter((x) => x.t !== t) } };
+      const next: Drink = { ...old, ...patch, ml: Math.max(1, Math.round(patch.ml ?? old.ml)) };
+      if (next.kind === 'acqua') delete next.kind;
+      next.t = freeTime(without, next.t);
+      commitLog(insertDrinks(without, [next], l[day]?.goal ?? goalOf(settingsRef.current)));
+    },
+    [commitLog]
+  );
+
+  const setDayTotal = useCallback(
+    (day: string, targetMl: number) => {
+      const l = logRef.current;
+      const current = sumDay(l[day]);
+      const delta = Math.round(targetMl - current);
+      if (!delta) return 0;
+      // la correzione cade alla fine della giornata registrata (o adesso, se è oggi)
+      const isToday = day === dayKey();
+      const base = isToday ? Date.now() : new Date(day + 'T21:00:00').getTime();
+      const fix: Drink = { ml: delta, t: freeTime(l, base), src: 'fix' };
+      commitLog(insertDrinks(l, [fix], l[day]?.goal ?? goalOf(settingsRef.current)));
+      return delta;
+    },
+    [commitLog]
+  );
+
+  /* ---------- contenitori personali ---------- */
+
+  const patchContainer = useCallback(
+    (id: string, patch: Partial<Container>) => {
+      const s0 = settingsRef.current;
+      commitSettings({ ...s0, containers: s0.containers.map((c) => (c.id === id ? { ...c, ...patch, t: Date.now() } : c)) });
+    },
+    [commitSettings]
+  );
+
+  const setContainerLevel = useCallback(
+    (id: string, level: number) => {
+      const c = settingsRef.current.containers.find((x) => x.id === id);
+      const undoInfo: UndoInfo = { day: dayKey(), container: c };
+      if (!c) return { drink: null, undo: undoInfo };
+      const next = snap(level);
+      const drank = Math.round((c.level - next) * c.ml);
+      patchContainer(id, { level: next });
+      // il livello scende: hai bevuto la differenza. Sale: l'hai riempito (non conta come bevuto)
+      if (drank >= 10) {
+        const d = addDrink(drank, 'acqua', { src: 'container', cid: id });
+        return { drink: d, undo: { ...undoInfo, drinkT: d.t } };
+      }
+      return { drink: null, undo: undoInfo };
+    },
+    [addDrink, patchContainer]
+  );
+
+  const finishContainer = useCallback(
+    (id: string) => {
+      const c = settingsRef.current.containers.find((x) => x.id === id);
+      const undoInfo: UndoInfo = { day: dayKey(), container: c };
+      if (!c) return { drink: null, undo: undoInfo };
+      // se risultava già vuoto, nel frattempo l'hai riempito: conta un contenitore intero
+      const ml = Math.round((c.level > 0.02 ? c.level : 1) * c.ml);
+      patchContainer(id, { level: 0 });
+      const d = addDrink(ml, 'acqua', { src: 'container', cid: id });
+      return { drink: d, undo: { ...undoInfo, drinkT: d.t } };
+    },
+    [addDrink, patchContainer]
+  );
+
+  const refillContainer = useCallback(
+    (id: string, level = 1) => {
+      const c = settingsRef.current.containers.find((x) => x.id === id);
+      patchContainer(id, { level: snap(level) });
+      return { day: dayKey(), container: c };
+    },
+    [patchContainer]
+  );
+
+  const saveContainer = useCallback(
+    (c: Container) => {
+      const s0 = settingsRef.current;
+      const exists = s0.containers.some((x) => x.id === c.id);
+      commitSettings({ ...s0, containers: exists ? s0.containers.map((x) => (x.id === c.id ? c : x)) : [...s0.containers, c] });
+    },
+    [commitSettings]
+  );
+
+  const deleteContainer = useCallback(
+    (id: string) => {
+      const s0 = settingsRef.current;
+      commitSettings({ ...s0, containers: s0.containers.filter((x) => x.id !== id) });
+    },
+    [commitSettings]
+  );
+
+  const undo = useCallback(
+    (u: UndoInfo) => {
+      if (u.drinkT !== undefined) removeDrink(u.day, u.drinkT);
+      if (u.container) {
+        const prev = u.container;
+        const s0 = settingsRef.current;
+        commitSettings({ ...s0, containers: s0.containers.map((c) => (c.id === prev.id ? prev : c)) });
+      }
+    },
+    [removeDrink, commitSettings]
+  );
+
   const updateSettings = useCallback(
     (patch: Partial<Settings>) => {
       const next = { ...settingsRef.current, ...patch };
@@ -197,6 +359,24 @@ export function SippProvider({ children }: { children: ReactNode }) {
 
   const consumeCelebration = useCallback(() => setCelebrations((c) => c.slice(1)), []);
 
+  const exportBackup = useCallback(
+    () => JSON.stringify(makeBackup(settingsRef.current, logRef.current, unlockedRef.current), null, 1),
+    []
+  );
+
+  const importBackup = useCallback(
+    async (text: string) => {
+      const b = readBackup(text); // lancia se il file non va bene: nulla viene toccato
+      unlockedRef.current = b.unlocked;
+      setUnlocked(b.unlocked);
+      await AsyncStorage.setItem(K.unlocked, JSON.stringify(b.unlocked));
+      commitSettings(b.settings);
+      commitLog(b.log, false);
+      setToday(dayKey());
+    },
+    [commitLog, commitSettings]
+  );
+
   const resetAll = useCallback(async () => {
     await AsyncStorage.multiRemove([K.settings, K.log, K.unlocked]);
     logRef.current = {};
@@ -209,7 +389,9 @@ export function SippProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     ready, launchOnboarded, settings, log, unlocked, goal, breakdown, today, todayDrinks, total, caffeine, caffeineMax, stats,
-    celebrations, consumeCelebration, addDrink, addMany, removeDrink, restoreDrink, updateSettings, resetAll,
+    celebrations, consumeCelebration, addDrink, addMany, removeDrink, restoreDrink, updateDrink, setDayTotal,
+    setContainerLevel, finishContainer, refillContainer, saveContainer, deleteContainer, undo,
+    updateSettings, exportBackup, importBackup, resetAll,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
