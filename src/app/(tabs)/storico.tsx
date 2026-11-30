@@ -16,8 +16,10 @@ import { T } from '@/components/Typo';
 import { addDays, dayKey, fromKey, startOfWeek } from '@/lib/dates';
 import { dayLong, hhmm, liters, ml, monthName } from '@/lib/format';
 import type { Drink, Log } from '@/lib/model';
-import { caffeineOfDay, sumDay, waterOfDay } from '@/lib/model';
-import { bev, drinkArt, hydration } from '@/lib/drinks';
+import { caffeineOfDay, realDrinks, sumDay, waterOfDay } from '@/lib/model';
+import { computeInsights, weekdayName } from '@/lib/insights';
+import { EntryRow, EntrySheet } from '@/components/EntrySheet';
+import { bev, drinkArt, glassPhrase, hydration } from '@/lib/drinks';
 import { DrinkArt } from '@/components/DrinkArt';
 import { dur, ease, stagger } from '@/lib/motion';
 import { useSipp } from '@/lib/store';
@@ -31,9 +33,37 @@ const MODES: { key: Mode; label: string }[] = [
 ];
 const WD = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
+type Editing = { day: string; drink: Drink | null; initialT: number; maxT: number };
+
+/** "Adesso" per chi apre il pannello (fuori dal render). */
+function openFor(day: string, drink: Drink | null, today: string): Editing {
+  const now = Date.now();
+  const start = fromKey(day).getTime();
+  const initialT = day === today ? now : start + 13 * 3_600_000; // altri giorni: alle 13
+  return { day, drink, initialT, maxT: day === today ? now : start + 86_400_000 - 60_000 };
+}
+
 export default function Storico() {
   const insets = useSafeAreaInsets();
+  const { today, addDrink, updateDrink, removeDrink, restoreDrink } = useSipp();
   const [mode, setMode] = useState<Mode>('settimana');
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [removed, setRemoved] = useState<{ day: string; d: Drink } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 5000);
+    return () => clearTimeout(t);
+  }, [removed]);
+  const edit = (day: string, drink: Drink | null) => {
+    setEditing(openFor(day, drink, today));
+    setEditOpen(true);
+  };
+  const remove = (day: string, d: Drink) => {
+    removeDrink(day, d.t);
+    setRemoved({ day, d });
+  };
+  const bottom = insets.bottom + TAB_BAR_SPACE - 6;
   return (
     <View style={styles.root}>
       <Backdrop />
@@ -49,10 +79,107 @@ export default function Storico() {
           </Reveal>
         </View>
         <View key={mode} style={{ marginTop: 22 }}>
-          {mode === 'giorno' ? <DayView /> : mode === 'settimana' ? <WeekView /> : <MonthView />}
+          {mode === 'giorno' ? <DayView onEdit={edit} onRemove={remove} /> : mode === 'settimana' ? <WeekView /> : <MonthView />}
+        </View>
+        <View style={[styles.pad, { marginTop: 26 }]}>
+          <TrendCard />
         </View>
       </ScrollView>
+
+      {editing ? (
+        <EntrySheet
+          key={`${editing.day}-${editing.drink?.t ?? 'new'}-${editing.initialT}`}
+          open={editOpen}
+          bottom={bottom}
+          dayStart={fromKey(editing.day).getTime()}
+          maxT={editing.maxT}
+          drink={editing.drink}
+          initialT={editing.initialT}
+          onClose={() => setEditOpen(false)}
+          onSave={(d) => {
+            if (editing.drink) updateDrink(editing.day, editing.drink.t, { ml: d.ml, kind: d.kind ?? 'acqua', t: d.t });
+            else addDrink(d.ml, d.kind, { src: 'manual', t: d.t });
+            setEditOpen(false);
+          }}
+          onDelete={
+            editing.drink
+              ? () => {
+                  if (editing.drink) remove(editing.day, editing.drink);
+                  setEditOpen(false);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+
+      <Toast show={!!removed} bottom={insets.bottom + TAB_BAR_SPACE + 12}>
+        <T variant="headline" size={16} style={{ marginLeft: 6 }}>
+          {removed ? (removed.d.src === 'fix' ? 'Correzione eliminata' : `${removed.d.kind ? bev(removed.d.kind).label : 'Acqua'}: voce eliminata`) : ''}
+        </T>
+        <Pressable
+          style={styles.undoBtn}
+          onPress={() => {
+            if (removed) restoreDrink(removed.day, removed.d);
+            setRemoved(null);
+          }}
+          accessibilityRole="button"
+        >
+          <T style={styles.undoText}>Annulla</T>
+        </Pressable>
+      </Toast>
     </View>
+  );
+}
+
+/* ----------------------------- TENDENZE ----------------------------- */
+
+function TrendCard() {
+  const { log, today, settings } = useSipp();
+  const i = computeInsights(log, today, settings, 7);
+  if (i.logged < 2) {
+    return (
+      <Reveal delay={stagger * 9}>
+        <T variant="label" style={{ marginBottom: 10, marginLeft: 4 }}>
+          Tendenze
+        </T>
+        <Glass radius={24} style={{ padding: 18 }}>
+          <T variant="body" size={15}>
+            Dopo qualche giorno di registrazioni qui trovi le tue abitudini: media, costanza e i momenti della giornata in cui bevi meno.
+          </T>
+        </Glass>
+      </Reveal>
+    );
+  }
+  const avgG = Math.round(i.avg / 250);
+  const diff = i.prevAvg != null ? Math.round((i.avg - i.prevAvg) / 250) : null;
+  const lines: { icon: 'chart' | 'target' | 'calendar' | 'sunrise' | 'drop'; text: string }[] = [
+    {
+      icon: 'chart',
+      text: `In media ${avgG === 1 ? 'un bicchiere' : `${avgG} bicchieri`} al giorno negli ultimi 7 giorni${diff ? `, ${diff > 0 ? `${diff} in più` : `${-diff} in meno`} della settimana prima` : diff === 0 ? ', come la settimana prima' : ''}.`,
+    },
+    { icon: 'target', text: `Obiettivo raggiunto in ${i.goalDays} giorni su ${i.logged} registrati (${Math.round(i.goalPct * 100)}%).` },
+  ];
+  if (i.bestWeekday !== null) lines.push({ icon: 'calendar', text: `Il giorno in cui sei più costante è ${weekdayName(i.bestWeekday)}.` });
+  if (i.weakBand) lines.push({ icon: 'sunrise', text: `Bevi meno ${i.weakBand === 'sera' ? 'la sera' : i.weakBand === 'mattina' ? 'la mattina' : 'il pomeriggio'}: un bicchiere in quella fascia fa la differenza.` });
+  if (i.waterShare < 0.98) lines.push({ icon: 'drop', text: `${Math.round(i.waterShare * 100)}% acqua, ${100 - Math.round(i.waterShare * 100)}% altre bevande.` });
+  return (
+    <Reveal delay={stagger * 9}>
+      <T variant="label" style={{ marginBottom: 10, marginLeft: 4 }}>
+        Tendenze
+      </T>
+      <Glass radius={24} style={{ paddingHorizontal: 18 }}>
+        {lines.map((l, k) => (
+          <View key={k} style={[styles.trend, k > 0 && styles.entryBorder]}>
+            <View style={styles.trendIcon}>
+              <Icon name={l.icon} size={18} color={C.dot} />
+            </View>
+            <T variant="body" size={15} color={C.ink} style={{ flex: 1, lineHeight: 21 }}>
+              {l.text}
+            </T>
+          </View>
+        ))}
+      </Glass>
+    </Reveal>
   );
 }
 
@@ -174,29 +301,23 @@ function Donut({ drinks, caffeine }: { drinks: Drink[]; caffeine: number }) {
 
 /* ----------------------------- GIORNO ----------------------------- */
 
-function DayView() {
-  const { log, today, settings, removeDrink, restoreDrink } = useSipp();
+function DayView({ onEdit, onRemove }: { onEdit: (day: string, d: Drink | null) => void; onRemove: (day: string, d: Drink) => void }) {
+  const { log, today, settings } = useSipp();
   const [key, setKey] = useState(today);
-  const [removed, setRemoved] = useState<{ day: string; d: Drink } | null>(null);
-  const insets = useSafeAreaInsets();
   const day = log[key];
   const drinks = day?.drinks ?? [];
+  const real = realDrinks(day);
   const total = sumDay(day);
   const goal = day?.goal ?? 0;
   const date = fromKey(key);
   const isToday = key === today;
 
-  useEffect(() => {
-    if (!removed) return;
-    const t = setTimeout(() => setRemoved(null), 4000);
-    return () => clearTimeout(t);
-  }, [removed]);
-
-  // ml per ora, da sveglia a sonno
+  // per ora, da sveglia a sonno
   const hours = Array.from({ length: settings.sleepHour - settings.wakeHour + 1 }, (_, i) => settings.wakeHour + i);
-  const perHour = hours.map((h) => drinks.filter((d) => new Date(d.t).getHours() === h)
+  const perHour = hours.map((h) => real.filter((d) => new Date(d.t).getHours() === h)
     .reduce((s, d) => s + hydration(d.ml, d.kind), 0));
   const maxH = Math.max(500, ...perHour);
+  const g = Math.round(total / 250);
 
   return (
     <View>
@@ -214,20 +335,20 @@ function DayView() {
         <Reveal delay={stagger * 3} style={{ marginTop: 26 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
             <T variant="display" size={72}>
-              {ml(total)}
+              {g}
             </T>
-            <T variant="headline" size={20} style={{ marginLeft: 4, marginBottom: 12 }}>
-              ml
+            <T variant="headline" size={20} style={{ marginLeft: 8, marginBottom: 12 }}>
+              {g === 1 ? 'bicchiere' : 'bicchieri'}
             </T>
           </View>
-          <T variant="body" size={18} color={C.inkSoft}>
-            {goal ? `di ${ml(goal)} ml · ${Math.round((total / goal) * 100)}%` : 'Nessun dato'}
+          <T variant="body" size={16} color={C.inkSoft}>
+            {goal ? `Circa ${liters(total)} litri, il ${Math.round((total / goal) * 100)}% dell’obiettivo` : 'Nessun dato'}
           </T>
         </Reveal>
         {total > 0 ? (
           <Reveal delay={stagger * 3.5} style={{ marginTop: 18 }}>
             <Glass radius={26} style={{ padding: 18 }}>
-              <Donut drinks={drinks} caffeine={caffeineOfDay(day)} />
+              <Donut drinks={real} caffeine={caffeineOfDay(day)} />
             </Glass>
           </Reveal>
         ) : null}
@@ -243,7 +364,7 @@ function DayView() {
             </View>
             <View style={styles.hourAxis}>
               {hours.map((h, i) => (
-                <T key={h} variant="label" size={9} style={styles.hourLabel}>
+                <T key={h} variant="label" size={11} style={styles.hourLabel}>
                   {i % 3 === 0 ? String(h).padStart(2, '0') : ''}
                 </T>
               ))}
@@ -251,64 +372,54 @@ function DayView() {
           </Glass>
         </Reveal>
 
-        <Reveal delay={stagger * 5} style={{ marginTop: 26, marginBottom: 10 }}>
-          <T variant="label">Registro · {drinks.length} sorsi</T>
+        <Reveal delay={stagger * 5} style={styles.logHead}>
+          <T variant="label">{real.length === 1 ? 'Una bevuta' : `${real.length} bevute`}</T>
+          <Pressable onPress={() => onEdit(key, null)} hitSlop={8} style={styles.addLink} accessibilityRole="button" accessibilityLabel={`Aggiungi una bevuta a ${isToday ? 'oggi' : `${dayLong(date)} ${date.getDate()}`}`}>
+            <Icon name="plus" size={16} color={C.dot} stroke={2.2} />
+            <T style={styles.addText}>Aggiungi</T>
+          </Pressable>
         </Reveal>
         {drinks.length === 0 ? (
           <Reveal delay={stagger * 6}>
-            <T variant="body">Nessun sorso registrato in questo giorno.</T>
+            <T variant="body">Nessuna bevuta registrata in questo giorno. Se te ne sei dimenticato, puoi aggiungerla qui.</T>
           </Reveal>
         ) : (
           <Reveal delay={stagger * 6}>
             <Glass radius={24} style={{ paddingHorizontal: 18 }}>
-              {[...drinks].reverse().map((d, i) => (
-                <View key={d.t} style={[styles.entry, i > 0 && styles.entryBorder]}>
-                  <View style={styles.entryIcon}>
-                    <DrinkArt name={drinkArt(d.ml, d.kind)} size={32} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <T variant="headline" size={17}>
-                      {d.kind ? bev(d.kind).label : `${ml(d.ml)} ml`}
-                    </T>
-                    {d.kind ? (
-                      <T variant="label" size={12}>
-                        {ml(d.ml)} ml · conta {ml(hydration(d.ml, d.kind))} ml
+              {[...drinks].reverse().map((d, i) => {
+                const fix = d.src === 'fix';
+                const title = fix ? 'Correzione del totale' : d.kind ? bev(d.kind).label : 'Acqua';
+                const sub = fix
+                  ? `${d.ml > 0 ? '+' : '−'} ${glassPhrase(Math.abs(d.ml))}`
+                  : `${d.est ? 'circa ' : ''}${glassPhrase(d.ml)}${d.src === 'manual' ? ', aggiunta dopo' : d.src === 'recap' ? ', dal riepilogo' : ''}`;
+                return (
+                  <EntryRow key={d.t} onPress={() => onEdit(key, d)} label={`${title}, ${sub}, alle ${hhmm(d.t)}. Modifica`}>
+                    <View style={[styles.entry, i > 0 && styles.entryBorder]}>
+                      <View style={styles.entryIcon}>
+                        {fix ? <Icon name="undo" size={18} color={C.dot} /> : <DrinkArt name={drinkArt(d.ml, d.kind)} size={32} />}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <T variant="headline" size={17}>
+                          {title}
+                        </T>
+                        <T variant="body" size={13} color={C.muted}>
+                          {sub}
+                        </T>
+                      </View>
+                      <T variant="label" size={13} style={{ marginRight: 12 }}>
+                        {hhmm(d.t)}
                       </T>
-                    ) : null}
-                  </View>
-                  <T variant="label" size={12} style={{ marginRight: 14 }}>
-                    {hhmm(d.t)}
-                  </T>
-                  <Pressable
-                    hitSlop={10}
-                    onPress={() => {
-                      removeDrink(key, d.t);
-                      setRemoved({ day: key, d });
-                    }}
-                    accessibilityLabel="Elimina"
-                  >
-                    <Icon name="close" size={18} color={C.muted} />
-                  </Pressable>
-                </View>
-              ))}
+                      <Pressable hitSlop={12} onPress={() => onRemove(key, d)} accessibilityRole="button" accessibilityLabel={`Elimina ${title.toLowerCase()} delle ${hhmm(d.t)}`} style={styles.delBtn}>
+                        <Icon name="close" size={16} color={C.muted} />
+                      </Pressable>
+                    </View>
+                  </EntryRow>
+                );
+              })}
             </Glass>
           </Reveal>
         )}
       </View>
-      <Toast show={!!removed} bottom={insets.bottom + TAB_BAR_SPACE + 12}>
-        <T variant="headline" size={16} style={{ marginLeft: 6 }}>
-          {removed ? (removed.d.kind ? `${bev(removed.d.kind).label} eliminato` : `${removed.d.ml} ml eliminati`) : ''}
-        </T>
-        <Pressable
-          style={styles.undoBtn}
-          onPress={() => {
-            if (removed) restoreDrink(removed.day, removed.d);
-            setRemoved(null);
-          }}
-        >
-          <T style={styles.undoText}>Annulla</T>
-        </Pressable>
-      </Toast>
     </View>
   );
 }
@@ -357,7 +468,7 @@ function Tube({ total, other = 0, goal, isToday, future, label, delay }: { total
         </Animated.View>
         <View style={[styles.tubeGoal, { bottom: H / 1.15 }]} />
       </View>
-      <T variant="label" size={12} color={isToday ? C.ink : C.muted} style={{ marginTop: 10, fontFamily: isToday ? F.mono : F.monoRegular }}>
+      <T variant="label" size={12} color={isToday ? C.ink : C.muted} style={{ marginTop: 10, fontFamily: isToday ? F.bold : F.medium }}>
         {label}
       </T>
       {isToday ? <View style={styles.todayDot} /> : <View style={{ height: 5, marginTop: 4 }} />}
@@ -551,6 +662,12 @@ const styles = StyleSheet.create({
   entry: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
   entryBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(11,18,22,0.1)' },
   entryIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  logHead: { marginTop: 26, marginBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
+  addText: { fontFamily: F.semibold, fontSize: 15, color: C.dot },
+  delBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,18,22,0.05)' },
+  trend: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
+  trendIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
   undoText: { color: C.white, fontFamily: F.semibold, fontSize: 14 },
   tube: { width: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,18,22,0.06)', overflow: 'hidden', justifyContent: 'flex-end' },

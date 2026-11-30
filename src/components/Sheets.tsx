@@ -384,7 +384,7 @@ export function RecapSheet({
       <View style={styles.modeRow}>
         {(
           [
-            { k: 'add', label: 'Ho dimenticato qualcosa' },
+            { k: 'add', label: 'Aggiungi' },
             { k: 'fix', label: 'Correggi il totale' },
           ] as const
         ).map((m) => (
