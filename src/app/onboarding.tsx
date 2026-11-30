@@ -157,7 +157,9 @@ export default function Onboarding() {
       containers,
       quickShown: quickFor(style, containers.length),
     });
+    // alla fine si presenta Sipp Plus, sempre saltabile con "Continua gratis"
     router.replace('/');
+    setTimeout(() => router.push({ pathname: '/plus', params: { da: 'benvenuto' } }), 60);
   };
 
   const wMinus = useRepeatPress(() => setWeight((w) => Math.max(30, w - 1)));

@@ -18,6 +18,11 @@ Nessuna pubblicità.
 
 Idee per il futuro (non promesse nell'app finché non esistono): Apple Salute, temi e icone alternative.
 
+## Dove compare
+- Alla fine della registrazione iniziale, una volta sola, con "Continua gratis" sempre visibile.
+- Nel Profilo (scheda "Sipp Plus") e toccando una funzione col lucchetto.
+Mai a sorpresa durante l'uso normale.
+
 ## Prezzi
 | Prodotto | Prezzo | Tipo |
 |---|---|---|

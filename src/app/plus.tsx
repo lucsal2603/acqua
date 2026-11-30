@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,9 @@ const PLANS: { id: Offer['id']; title: string; fallback: string; note: string }[
 
 export default function PlusScreen() {
   const insets = useSafeAreaInsets();
+  // aperta alla fine della registrazione iniziale: si chiude verso Oggi
+  const { da } = useLocalSearchParams<{ da?: string }>();
+  const welcome = da === 'benvenuto';
   const { plus, available, offers, loadingOffers, refreshOffers, buy, restore } = usePlus();
   const [sel, setSel] = useState<Offer['id']>('lifetime');
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export default function PlusScreen() {
 
   const offer = offers.find((o) => o.id === sel);
   const canBuy = available && !!offer && !busy;
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/profilo'));
+  const close = () => (router.canGoBack() ? router.back() : router.replace(welcome ? '/' : '/profilo'));
 
   const onBuy = async () => {
     if (!offer) return;
@@ -43,7 +46,10 @@ export default function PlusScreen() {
     setMsg(null);
     const r = await buy(offer);
     setBusy(false);
-    if (r === 'ok') setMsg('Benvenuto in Sipp Plus. Grazie!');
+    if (r === 'ok') {
+      setMsg('Benvenuto in Sipp Plus. Grazie!');
+      if (welcome) setTimeout(close, 1200);
+    }
     else if (r === 'error') setMsg('L’acquisto non è andato a buon fine. Non ti è stato addebitato nulla: riprova più tardi.');
   };
   const onRestore = async () => {
@@ -78,7 +84,11 @@ export default function PlusScreen() {
             Sipp Plus
           </T>
           <T variant="body" style={{ marginTop: 8, lineHeight: 22 }}>
-            {plus ? 'Hai Sipp Plus: grazie per sostenere Sipp.' : 'Qualcosa in più per chi vuole capire meglio le proprie abitudini.'}
+            {plus
+              ? 'Hai Sipp Plus: grazie per sostenere Sipp.'
+              : welcome
+                ? 'Il tuo obiettivo è pronto e Sipp è gratis. Se vuoi qualcosa in più, c’è Plus.'
+                : 'Qualcosa in più per chi vuole capire meglio le proprie abitudini.'}
           </T>
         </Reveal>
 
@@ -149,6 +159,13 @@ export default function PlusScreen() {
                   {unavailable}
                 </T>
               ) : null}
+              {welcome ? (
+                <PressableScale onPress={close} scaleTo={0.97} style={{ marginTop: 10 }} accessibilityLabel="Continua gratis">
+                  <View style={styles.secondary}>
+                    <T style={styles.secondaryText}>Continua gratis</T>
+                  </View>
+                </PressableScale>
+              ) : null}
             </Reveal>
           </>
         )}
@@ -207,6 +224,8 @@ const styles = StyleSheet.create({
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.dot },
   primary: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
+  secondary: { height: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,18,22,0.06)' },
+  secondaryText: { fontFamily: F.semibold, fontSize: 17, color: C.ink },
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   linkText: { fontFamily: F.semibold, fontSize: 15, color: C.azureDeep },
   smallLink: { fontFamily: F.medium, fontSize: 13, color: C.inkSoft, textDecorationLine: 'underline' },
