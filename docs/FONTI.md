@@ -14,6 +14,7 @@ Ultima verifica: novembre 2026.
 | Acqua totale, uomini | 2,5 L/die | come sopra |
 | Quota dalle bevande | circa 80% → **1,6 L donne, 2,0 L uomini** (base di Sipp) | Volkert D et al., *ESPEN practical guideline: Clinical nutrition and hydration in geriatrics*, Clin Nutr 2022;41:958–989. https://doi.org/10.1016/j.clnu.2022.01.024 |
 | Chi non indica il sesso | 1,8 L (media dei due valori) | scelta di Sipp, dichiarata nell'app |
+| Se l'utente indica il peso (facoltativo) | **30 mL per kg**, limitato tra 1,5 e 3 L, al posto della base EFSA | **regola pratica, non una raccomandazione ufficiale**: è l'estremo prudente della "30–35 mL/kg" diffusa in ambito clinico, le cui origini sono poco documentate (Vivanti AP, Eur J Clin Nutr 2012;66:1282–9, https://doi.org/10.1038/ejcn.2012.157). L'app la presenta come stima |
 | Gravidanza | +300 mL | EFSA 2010 |
 | Allattamento | +700 mL | EFSA 2010 |
 | Attività fisica | +0 / +0 / +250 / +500 mL | **stima di Sipp**: nessuna linea guida dà un valore fisso. ACSM: il fabbisogno è individuale (Sawka MN et al., Med Sci Sports Exerc 2007;39(2):377–90, https://doi.org/10.1249/mss.0b013e31802ca597) |
@@ -22,11 +23,11 @@ Ultima verifica: novembre 2026.
 
 Note:
 - I valori EFSA valgono con temperatura ambiente e attività fisica moderate.
-- **La regola "30–35 mL per kg" non è usata**: nessuna fonte autorevole la sostiene per
-  adulti sani; l'unico uso ufficiale in mL/kg riguarda i liquidi endovenosi in ospedale
-  (NICE CG174, https://www.nice.org.uk/guidance/cg174), e le formule di questo tipo hanno
-  origini poco documentate (Vivanti AP, Eur J Clin Nutr 2012;66:1282–9,
-  https://doi.org/10.1038/ejcn.2012.157). Per questo dalla versione 3 Sipp non chiede più il peso.
+- **Il peso è facoltativo.** Nessuna fonte autorevole sostiene una formula in mL/kg per gli
+  adulti sani: l'unico uso ufficiale in mL/kg riguarda i liquidi endovenosi in ospedale
+  (NICE CG174, https://www.nice.org.uk/guidance/cg174). Sipp chiede il peso su richiesta del
+  progetto, usa il valore più prudente (30 mL/kg) con limiti di sicurezza e lo dichiara come stima;
+  chi salta la domanda ottiene la base EFSA.
 - L'obiettivo si può sempre impostare a mano (Profilo, oppure "Preferisco scegliere io" nell'onboarding).
 
 ## Quanto conta ogni bevanda (`src/lib/drinks.ts`)

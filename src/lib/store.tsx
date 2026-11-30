@@ -3,7 +3,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { AppState } from 'react-native';
 import { Achievement, ACHIEVEMENTS, isUnlocked } from './achievements';
 import { dayKey } from './dates';
-import { computeGoal, GoalBreakdown } from './goal';
+import { computeGoal, GoalBreakdown, goalInput } from './goal';
 import { caffeineLimit, DrinkKind } from './drinks';
 import { caffeineOfDay, cleanLog, Container, DEFAULT_SETTINGS, Drink, Log, makeBackup, migrateSettings, readBackup, Settings, sumDay, Unlocked } from './model';
 import { onDrinkAction, pullPendingDrinks, syncReminders } from './reminders';
@@ -105,12 +105,12 @@ export function SippProvider({ children }: { children: ReactNode }) {
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   const breakdown = useMemo(
-    () => computeGoal(settings.sex, settings.activity, settings.needs),
-    [settings.sex, settings.activity, settings.needs]
+    () => computeGoal(goalInput(settings)),
+    [settings]
   );
   const goal = settings.manualGoal ?? breakdown.total;
 
-  const goalOf = (s: Settings) => s.manualGoal ?? computeGoal(s.sex, s.activity, s.needs).total;
+  const goalOf = (s: Settings) => s.manualGoal ?? computeGoal(goalInput(s)).total;
 
   /** Applica un nuovo log: salva, e sblocca i traguardi raggiunti. */
   const commitLog = useCallback((next: Log, celebrate = true) => {

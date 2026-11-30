@@ -19,7 +19,7 @@ import { blankContainer, Container, isFem, QUICK_KEYS, VESSEL_ART } from '@/lib/
 import { pickBackup, shareBackup } from '@/lib/backupFile';
 import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
-import { ACTIVITIES, NEEDS, RESTRICTION_NOTE, SEXES } from '@/lib/goal';
+import { ACTIVITIES, ML_PER_KG, NEEDS, RESTRICTION_NOTE, SEXES } from '@/lib/goal';
 import { stagger } from '@/lib/motion';
 import { askNotificationPermission, sendTestNotification, TestResult } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
@@ -145,7 +145,10 @@ export default function Profilo() {
                 <Line k="Scelto da te" v={`${ml(goal)} ml`} />
               ) : (
                 <>
-                  <Line k={s.sex === 'nd' ? 'Base EFSA, media' : `Base EFSA, ${s.sex}`} v={`${ml(breakdown.base)}`} />
+                  <Line
+                    k={breakdown.baseFrom === 'peso' ? `Peso, ${s.weightKg} kg (stima)` : s.sex === 'nd' ? 'Base EFSA, media' : `Base EFSA, ${s.sex}`}
+                    v={`${ml(breakdown.base)}`}
+                  />
                   <Line k="Attività fisica, stima" v={`+${ml(breakdown.activity)}`} />
                   <Line k="Esigenze" v={`+${ml(breakdown.needs)}`} />
                 </>
@@ -156,26 +159,40 @@ export default function Profilo() {
 
         <Section title="Corpo e attività" delay={stagger * 2}>
           <Glass radius={26} style={styles.card}>
-            <View style={{ paddingTop: 16, paddingBottom: 12 }}>
-              <T variant="headline" size={16}>
-                Base del calcolo
-              </T>
-              <T variant="body" size={13} color={C.muted} style={{ marginTop: 2, lineHeight: 18 }}>
-                Le raccomandazioni EFSA sono diverse per donne e uomini.
-              </T>
-              <View style={[styles.contChips, { marginTop: 10 }]}>
-                {SEXES.map((x) => {
-                  const on = s.sex === x.key;
-                  return (
-                    <PressableScale key={x.key} onPress={() => updateSettings({ sex: x.key })} scaleTo={0.94} accessibilityState={{ selected: on }}>
-                      <View style={[styles.contChip, on && styles.contChipOn]}>
-                        <T style={[styles.contChipText, on && { color: C.white }]}>{x.label}</T>
-                      </View>
-                    </PressableScale>
-                  );
-                })}
+            <Row title="Peso" first hint={s.weightGiven ? `Base: ${ML_PER_KG} ml per kg, una regola pratica (stima).` : 'Facoltativo. Senza peso la base è quella EFSA.'}>
+              {s.weightGiven ? (
+                <Stepper value={s.weightKg} onChange={(v) => updateSettings({ weightKg: v })} step={1} min={30} max={200} format={(v) => `${v} kg`} />
+              ) : (
+                <PressableScale onPress={() => updateSettings({ weightGiven: true })} scaleTo={0.94} accessibilityLabel="Indica il peso">
+                  <View style={styles.smallBtn}>
+                    <T style={styles.smallBtnText}>Indica</T>
+                  </View>
+                </PressableScale>
+              )}
+            </Row>
+            {s.weightGiven ? (
+              <Pressable onPress={() => updateSettings({ weightGiven: false })} hitSlop={6} style={{ minHeight: 40, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button">
+                <T style={styles.addLink}>Non usare il peso</T>
+              </Pressable>
+            ) : (
+              <View style={{ paddingBottom: 12 }}>
+                <T variant="body" size={13} color={C.muted} style={{ lineHeight: 18 }}>
+                  Le raccomandazioni EFSA sono diverse per donne e uomini.
+                </T>
+                <View style={[styles.contChips, { marginTop: 10 }]}>
+                  {SEXES.map((x) => {
+                    const on = s.sex === x.key;
+                    return (
+                      <PressableScale key={x.key} onPress={() => updateSettings({ sex: x.key })} scaleTo={0.94} accessibilityState={{ selected: on }}>
+                        <View style={[styles.contChip, on && styles.contChipOn]}>
+                          <T style={[styles.contChipText, on && { color: C.white }]}>{x.label}</T>
+                        </View>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            )}
             <View style={styles.activityGrid}>
               {ACTIVITIES.map((a) => {
                 const on = s.activity === a.key;
@@ -279,7 +296,7 @@ export default function Profilo() {
           <View style={styles.note}>
             <Icon name="drop" size={18} color={C.inkSoft} />
             <T variant="body" size={13} color={C.inkSoft} style={{ flex: 1, lineHeight: 19 }}>
-              L’obiettivo è una stima basata sulle raccomandazioni europee per adulti sani, non un consiglio medico. {RESTRICTION_NOTE}
+              L’obiettivo è una stima per adulti sani, non un consiglio medico. {RESTRICTION_NOTE}
             </T>
           </View>
         </Reveal>

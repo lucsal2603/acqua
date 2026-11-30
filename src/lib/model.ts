@@ -44,8 +44,9 @@ export type Settings = {
   onboarded: boolean;
   /** per la base EFSA (donne e uomini hanno valori diversi); 'nd' = non indicato */
   sex: Sex;
-  /** non più usato per l'obiettivo (la regola per chilo non ha basi solide): tenuto per compatibilità */
   weightKg: number;
+  /** l'utente ha indicato il peso (domanda facoltativa): se no, la base è quella EFSA */
+  weightGiven: boolean;
   activity: Activity;
   needs: Needs;
   manualGoal: number | null; // null = calcolato
@@ -83,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   sex: 'nd',
   weightKg: 70,
+  weightGiven: false,
   activity: 'leggero',
   needs: { caldo: false, gravidanza: false, allattamento: false },
   manualGoal: null,
@@ -158,6 +160,8 @@ export function migrateSettings(raw: unknown): Settings {
     onboarded: !!s.onboarded,
     sex: s.sex === 'donna' || s.sex === 'uomo' ? s.sex : 'nd',
     weightKg: Math.round(num(s.weightKg, 30, 200, 70)),
+    // chi arriva dalla versione 2 aveva dato il peso nell'onboarding
+    weightGiven: typeof s.weightGiven === 'boolean' ? s.weightGiven : s.schema !== 3 && !!s.onboarded && typeof s.weightKg === 'number',
     activity: ['sedentario', 'leggero', 'moderato', 'intenso'].includes(s.activity as string) ? (s.activity as Activity) : DEFAULT_SETTINGS.activity,
     needs: { caldo: !!needs.caldo, gravidanza: !!needs.gravidanza, allattamento: !!needs.allattamento },
     // senza peso l'obiettivo dev'essere manuale

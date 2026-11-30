@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { dayKey } from './dates';
-import { computeGoal } from './goal';
+import { computeGoal, goalInput } from './goal';
 import { cleanLog, migrateSettings, sumDay } from './model';
 import { handleActionInBackground, pullPendingDrinks, PENDING_KEY, syncReminders } from './reminders';
 
@@ -26,7 +26,7 @@ if (Platform.OS === 'android') {
       const pending = JSON.parse((await AsyncStorage.getItem(PENDING_KEY)) ?? '[]') as { ml: number; t: number }[];
       const k = dayKey();
       const total = sumDay(log[k]) + pending.filter((x) => dayKey(new Date(x.t)) === k).reduce((a, x) => a + x.ml, 0);
-      const goal = settings.manualGoal ?? computeGoal(settings.sex, settings.activity, settings.needs).total;
+      const goal = settings.manualGoal ?? computeGoal(goalInput(settings)).total;
       await syncReminders(settings, goal, total, d.t);
     } catch {}
   });

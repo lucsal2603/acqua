@@ -25,10 +25,10 @@ import { askNotificationPermission } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 
-type Step = 'welcome' | 'style' | 'containers' | 'profile' | 'manual' | 'activity' | 'needs' | 'calc' | 'goal';
+type Step = 'welcome' | 'style' | 'containers' | 'weight' | 'profile' | 'manual' | 'activity' | 'needs' | 'calc' | 'goal';
 
 /** Livello dell'acqua per passo: sale un poco a ogni domanda, riempie lo schermo durante il calcolo. */
-const LEVELS: Record<Step, number> = { welcome: 0.2, style: 0.26, containers: 0.32, profile: 0.38, manual: 0.44, activity: 0.44, needs: 0.5, calc: 1.06, goal: 0.22 };
+const LEVELS: Record<Step, number> = { welcome: 0.2, style: 0.26, containers: 0.32, weight: 0.36, profile: 0.4, manual: 0.44, activity: 0.44, needs: 0.5, calc: 1.06, goal: 0.22 };
 const STEP_DELAY = 200; // l'acqua parte poco dopo il cambio di contenuto
 
 const STYLES: { key: DrinkStyle; label: string; hint: string; art: 'glass' | 'bottle' | 'flask' | 'waterMug' }[] = [
@@ -60,18 +60,22 @@ export default function Onboarding() {
   const [style, setStyle] = useState<DrinkStyle[]>([]);
   const [drafts, setDrafts] = useState<Container[]>([]);
   const [sex, setSex] = useState<Sex>('nd');
+  const [weight, setWeight] = useState(70);
+  const [weightGiven, setWeightGiven] = useState(true);
   const [manual, setManual] = useState<number | null>(null);
   const [activity, setActivity] = useState<Activity>('leggero');
   const [needs, setNeeds] = useState<Needs>({ caldo: false, gravidanza: false, allattamento: false });
   const [size, setSize] = useState({ w: 390, h: 844 });
-  const computed = computeGoal(sex, activity, needs);
+  const computed = computeGoal({ sex, weightKg: weightGiven ? weight : null, activity, needs });
   const goalMl = manual ?? computed.total;
 
   const flow: Step[] = [
     'welcome',
     'style',
     ...(drafts.length ? (['containers'] as Step[]) : []),
-    'profile',
+    'weight',
+    // senza peso si chiede il profilo per la base EFSA
+    ...(weightGiven ? [] : (['profile'] as Step[])),
     ...(manual !== null ? (['manual'] as Step[]) : (['activity', 'needs', 'calc'] as Step[])),
     'goal',
   ];
@@ -109,15 +113,24 @@ export default function Onboarding() {
       // i contenitori proposti seguono le risposte (quelli già modificati restano)
       const fresh = draftsFor(style).map((d) => drafts.find((x) => x.type === d.type) ?? d);
       setDrafts(fresh);
-      go(fresh.length ? 'containers' : 'profile');
+      go(fresh.length ? 'containers' : 'weight');
+      return;
+    }
+    if (step === 'weight') {
+      setWeightGiven(true);
+      go(manual !== null ? 'manual' : 'activity');
       return;
     }
     go(flow[flow.indexOf(step) + 1] ?? 'goal');
   };
+  const skipWeight = () => {
+    setWeightGiven(false);
+    go('profile');
+  };
   const back = () => {
     if (step === 'manual') {
       setManual(null);
-      go('profile');
+      go(weightGiven ? 'weight' : 'profile');
       return;
     }
     go(flow[flow.indexOf(step) - 1] ?? 'welcome');
@@ -136,6 +149,8 @@ export default function Onboarding() {
     updateSettings({
       onboarded: true,
       sex,
+      weightKg: weight,
+      weightGiven,
       activity,
       needs,
       reminders,
@@ -147,6 +162,8 @@ export default function Onboarding() {
     router.replace('/');
   };
 
+  const wMinus = useRepeatPress(() => setWeight((w) => Math.max(30, w - 1)));
+  const wPlus = useRepeatPress(() => setWeight((w) => Math.min(200, w + 1)));
   const minus = useRepeatPress(() => setManual((v) => Math.max(500, (v ?? 2000) - 100)));
   const plus = useRepeatPress(() => setManual((v) => Math.min(5000, (v ?? 2000) + 100)));
   const plan = sipPlan(goalMl, DEFAULT_SETTINGS);
@@ -281,6 +298,43 @@ export default function Onboarding() {
           </>
         )}
 
+        {step === 'weight' && (
+          <>
+            <Reveal delay={stagger}>
+              <T variant="title" size={44} style={{ lineHeight: 48 }} dot>
+                Il tuo peso
+              </T>
+            </Reveal>
+            <Reveal delay={stagger * 2}>
+              <T variant="body" style={{ marginTop: 10, lineHeight: 22 }}>
+                Facoltativo. Serve solo a stimare l’obiettivo e resta sul tuo telefono.
+              </T>
+            </Reveal>
+            <Reveal delay={stagger * 3} style={styles.weightRow}>
+              <BigButton icon="minus" handlers={wMinus} />
+              <View style={{ alignItems: 'center', flex: 1 }} accessible accessibilityRole="adjustable" accessibilityLabel={`Peso: ${weight} chilogrammi`}>
+                <T variant="display" size={96} style={{ lineHeight: 100 }}>
+                  {weight}
+                </T>
+                <T variant="body" size={15}>
+                  chilogrammi
+                </T>
+              </View>
+              <BigButton icon="plus" handlers={wPlus} />
+            </Reveal>
+            <Reveal delay={stagger * 4}>
+              <T variant="body" size={13} color={C.muted} style={{ textAlign: 'center', marginTop: 16 }}>
+                Tieni premuto per scorrere più veloce.
+              </T>
+            </Reveal>
+            <Reveal delay={stagger * 5} style={{ alignItems: 'center', marginTop: 18 }}>
+              <Pressable onPress={skipWeight} style={styles.skip} accessibilityRole="button" accessibilityLabel="Preferisco non dirlo, salta la domanda">
+                <T style={styles.link}>Preferisco non dirlo</T>
+              </Pressable>
+            </Reveal>
+          </>
+        )}
+
         {step === 'profile' && (
           <>
             <Reveal delay={stagger}>
@@ -290,7 +344,7 @@ export default function Onboarding() {
             </Reveal>
             <Reveal delay={stagger * 2}>
               <T variant="body" style={{ marginTop: 10, lineHeight: 22 }}>
-                Le raccomandazioni europee (EFSA) sono diverse per donne e uomini.
+                Senza il peso partiamo dalle raccomandazioni europee (EFSA), diverse per donne e uomini.
               </T>
             </Reveal>
             <View style={{ marginTop: 20, gap: 10 }}>
@@ -444,7 +498,7 @@ export default function Onboarding() {
           </View>
         )}
 
-        {step === 'goal' && <GoalReveal goal={goalMl} manual={manual !== null} glasses={plan.count} interval={formatInterval(plan.intervalMin)} />}
+        {step === 'goal' && <GoalReveal goal={goalMl} manual={manual !== null} fromWeight={computed.baseFrom === 'peso'} glasses={plan.count} interval={formatInterval(plan.intervalMin)} />}
       </Animated.View>
 
       {/* azioni */}
@@ -487,7 +541,7 @@ export default function Onboarding() {
 }
 
 /** Obiettivo raccontato in bottiglie da 1 litro, con l'invito ai promemoria. */
-function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual: boolean; glasses: number; interval: string }) {
+function GoalReveal({ goal, manual, fromWeight, glasses, interval }: { goal: number; manual: boolean; fromWeight: boolean; glasses: number; interval: string }) {
   const shown = useCountUp(goal / 1000, 1200, { startFrom: 0, firstDuration: 1200, firstDelay: 200 });
   const bottles = Math.ceil(goal / 1000 - 0.04);
   return (
@@ -510,7 +564,9 @@ function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual:
         <T variant="body" size={13} color={C.inkSoft} style={{ marginTop: 8, lineHeight: 18 }}>
           {manual
             ? 'Scelto da te. Lo cambi quando vuoi dal Profilo.'
-            : 'Una stima per adulti sani, basata sulle raccomandazioni EFSA. Lo cambi quando vuoi dal Profilo.'}
+            : fromWeight
+              ? 'Una stima per adulti sani: 30 ml per kg di peso, una regola pratica. Lo cambi quando vuoi dal Profilo.'
+              : 'Una stima per adulti sani, basata sulle raccomandazioni EFSA. Lo cambi quando vuoi dal Profilo.'}
         </T>
       </Reveal>
       <Reveal delay={1300} style={{ marginTop: 24 }}>
@@ -571,6 +627,7 @@ const styles = StyleSheet.create({
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(11,18,22,0.2)', alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: C.white, borderColor: C.white },
   link: { fontFamily: F.semibold, fontSize: 15, color: C.azureDeep },
+  skip: { minHeight: 44, paddingHorizontal: 18, justifyContent: 'center' },
   nameInput: { flex: 1, height: 44, borderRadius: 14, paddingHorizontal: 12, backgroundColor: 'rgba(11,18,22,0.05)', fontFamily: F.semibold, fontSize: 17, color: C.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: 'rgba(11,18,22,0.06)', justifyContent: 'center' },
