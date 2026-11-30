@@ -6,7 +6,8 @@ Ultimo aggiornamento: [data]
 
 ## In breve
 Sipp non raccoglie dati personali. Tutto quello che inserisci resta sul tuo dispositivo.
-Non ci sono account, server, pubblicità o strumenti di tracciamento.
+Non ci sono account, pubblicità o strumenti di tracciamento. L'unica eccezione sono gli
+acquisti di Sipp Plus, descritti sotto.
 
 ## Quali dati usa l'app e dove restano
 | Dato | Perché | Dove |
@@ -29,6 +30,13 @@ Il widget legge dal dispositivo i dati del giorno per mostrarli; non li invia al
 Il backup è un file che crei tu e salvi dove scegli (File, Drive, email…). Sipp non lo carica
 da nessuna parte. Chi riceve quel file può leggerne il contenuto: conservalo con cura.
 
+## Acquisti (Sipp Plus)
+Gli acquisti sono gestiti da Apple (App Store) o Google (Google Play): Sipp non vede mai i tuoi
+dati di pagamento. Per verificare gli acquisti e permetterti di ripristinarli, Sipp usa il
+servizio RevenueCat (RevenueCat, Inc., Stati Uniti), che riceve un identificativo anonimo
+generato dall'app e le ricevute degli acquisti. RevenueCat non riceve i dati su quello che bevi.
+Informativa di RevenueCat: https://www.revenuecat.com/privacy
+
 ## Versione web
 La versione web salva i dati nella memoria del browser (localStorage) del tuo dispositivo.
 Il sito è ospitato da GitHub Pages, che può registrare dati tecnici di accesso (come
@@ -49,5 +57,5 @@ elencate nell'app e in `docs/FONTI.md`.
 [Nome o ragione sociale del titolare], [indirizzo], [email di contatto].
 
 ## Modifiche
-Se l'app inizierà a raccogliere dati (per esempio sincronizzazione con Apple Salute o un
-piano a pagamento), questa informativa verrà aggiornata prima del rilascio.
+Se l'app inizierà a raccogliere altri dati (per esempio sincronizzazione con Apple Salute),
+questa informativa verrà aggiornata prima del rilascio.

@@ -1,30 +1,29 @@
 /**
- * Architettura per una futura versione Sipp Plus. OGGI È TUTTO GRATUITO:
- * nessun paywall, nessun pagamento, nessuna pubblicità. Questo file serve solo a
- * sapere in anticipo quali funzioni potrebbero diventare Plus, così il giorno in cui
- * servirà basterà collegare `hasPlus()` a un acquisto vero (StoreKit / Google Play Billing,
- * per esempio tramite RevenueCat) senza toccare il resto dell'app.
- * Dettagli e prezzi ipotizzati in docs/SIPP-PLUS.md.
+ * Cosa è gratis e cosa è Sipp Plus. Il gratuito resta completo: tutto ciò che serve per
+ * bere meglio. Plus aggiunge approfondimenti e comodità. Dettagli in docs/SIPP-PLUS.md.
  */
 export type Feature =
-  | 'containers-multiple' // più di due contenitori personali
-  | 'insights-advanced' // tendenze su mesi, fasce orarie dettagliate
-  | 'themes' // temi e icone alternative
-  | 'health-sync' // Apple Salute / Health Connect
+  | 'containers-unlimited' // più di FREE_CONTAINERS contenitori personali
+  | 'insights-long' // tendenze su 30 e 90 giorni
   | 'export-csv'; // esportazione in CSV (il backup JSON resta sempre gratis)
 
-/** Funzioni che resteranno sempre gratuite: tutto ciò che serve per bere meglio. */
+export const FREE_CONTAINERS = 2;
+
+/** Sempre gratuite. */
 export const ALWAYS_FREE = [
-  'registrazione rapida e contenitori',
-  'obiettivo personale e promemoria',
-  'storico, serie e traguardi',
+  'registrazione rapida e fino a due contenitori personali',
+  'obiettivo e promemoria',
+  'storico, tendenze degli ultimi 7 giorni, serie e traguardi',
   'riepilogo serale',
   'backup e ripristino',
-  'widget base',
+  'widget',
 ] as const;
 
-/** Nessun utente ha Plus finché non esiste un acquisto reale. */
-export const hasPlus = (): boolean => false;
+/** Vantaggi mostrati nella schermata Plus: solo funzioni che esistono davvero. */
+export const PLUS_BENEFITS: { icon: 'chart' | 'flask' | 'stack'; title: string; text: string }[] = [
+  { icon: 'chart', title: 'Tendenze di 30 e 90 giorni', text: 'Media, costanza e fasce orarie su un mese o un trimestre.' },
+  { icon: 'flask', title: 'Contenitori senza limiti', text: 'Borraccia dell’ufficio, quella della palestra, la bottiglia in macchina.' },
+  { icon: 'stack', title: 'Esporta in CSV', text: 'Tutto lo storico in un foglio per Excel o Numbers.' },
+];
 
-/** Oggi ogni funzione è disponibile a tutti. */
-export const canUse = (_f: Feature): boolean => true;
+export const canUse = (_f: Feature, plus: boolean): boolean => plus;

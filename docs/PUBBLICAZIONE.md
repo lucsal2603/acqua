@@ -31,7 +31,7 @@ a prepararla. Le caselle spuntate sono già pronte nel progetto.
 
 ## Privacy e dati
 - [x] Bozza privacy policy: `docs/PRIVACY.md`. Va pubblicata a un indirizzo web (anche GitHub Pages) e completata col contatto
-- [ ] App Store Connect, "Privacy dell'app": **nessun dato raccolto** (tutto resta sul dispositivo, nessun tracciamento)
+- [ ] App Store Connect, "Privacy dell'app": dati sulle bevute **non raccolti** (restano sul dispositivo); con Sipp Plus attivo dichiarare **Acquisti, Cronologia acquisti**, usati per la funzionalità dell'app, non collegati all'identità, nessun tracciamento (RevenueCat)
 - [ ] Google Play, "Sicurezza dei dati": nessun dato raccolto né condiviso; dati non cifrati in transito perché non trasmessi
 - [ ] Google Play: questionario sui contenuti (PEGI 3), pubblico di destinazione (adulti; non rivolta ai bambini)
 - [ ] Se arriva HealthKit / Health Connect: aggiornare policy e moduli (vedi `docs/NATIVO.md`)
@@ -48,6 +48,12 @@ a prepararla. Le caselle spuntate sono già pronte nel progetto.
 - [ ] Screenshot Android telefono, immagine in evidenza 1024×500
 - [ ] Testo alternativo e note per la revisione Apple (come provare le notifiche)
 - [ ] URL di supporto e URL della privacy policy
+
+## Sipp Plus (acquisti in app)
+- [x] Schermata Plus con prezzo, rinnovo automatico, Ripristina acquisti, link Privacy e Termini
+- [ ] Prodotti, entitlement e chiave RevenueCat: passaggi in `docs/SIPP-PLUS.md`
+- [ ] Prova degli acquisti con un account Sandbox sul tuo iPhone
+- [ ] Accordo "Paid Apps" firmato e dati bancari/fiscali inseriti in App Store Connect
 
 ## Dopo l'uscita
 - [ ] Aggiornamenti over-the-air per le correzioni JavaScript: `npx eas-cli@latest update`

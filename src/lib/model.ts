@@ -293,3 +293,17 @@ export const blankContainer = (type: VesselType = 'borraccia', ml = 750, name?: 
   level: 1,
   t: Date.now(),
 });
+
+/** Storico in CSV (separatore ";" e virgola decimale, come vuole Excel in italiano). */
+export function logToCsv(log: Log, label: (k?: string) => string): string {
+  const SRC: Record<string, string> = { quick: 'rapido', container: 'contenitore', recap: 'riepilogo', manual: 'aggiunto dopo', fix: 'correzione', widget: 'widget', notification: 'notifica' };
+  const rows = ['data;ora;bevanda;ml;origine;stima'];
+  for (const k of Object.keys(log).sort()) {
+    for (const d of log[k].drinks) {
+      const t = new Date(d.t);
+      const hh = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      rows.push([k, hh, d.src === 'fix' ? 'correzione del totale' : label(d.kind), d.ml, SRC[d.src ?? ''] ?? '', d.est ? 'sì' : ''].join(';'));
+    }
+  }
+  return '\uFEFF' + rows.join('\r\n');
+}

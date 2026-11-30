@@ -30,7 +30,7 @@ export function computeInsights(log: Log, today: string, s: Pick<Settings, 'wake
 
   // giorno della settimana più costante: miglior percentuale media sulle ultime 8 settimane
   const byWd: number[][] = Array.from({ length: 7 }, () => []);
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < Math.max(56, span); i++) {
     const d = addDays(end, -i);
     const day = log[dayKey(d)];
     if (!day || !realDrinks(day).length || !day.goal) continue;
@@ -51,7 +51,7 @@ export function computeInsights(log: Log, today: string, s: Pick<Settings, 'wake
   const bands = { mattina: [s.wakeHour, 12], pomeriggio: [12, 18], sera: [18, s.sleepHour] } as const;
   const amount = { mattina: 0, pomeriggio: 0, sera: 0 };
   let counted = 0;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < Math.max(14, span); i++) {
     const day = log[dayKey(addDays(end, -i))];
     const drinks = realDrinks(day);
     if (!drinks.length) continue;

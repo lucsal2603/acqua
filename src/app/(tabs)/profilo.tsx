@@ -12,11 +12,14 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
-import { BEVERAGES, bevArt, caffeineLimit, caffeineOf, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
+import { bev, BEVERAGES, bevArt, caffeineLimit, caffeineOf, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
 import { capacityLabel, ContainerForm } from '@/components/ContainerForm';
 import { Sheet } from '@/components/Sheets';
-import { blankContainer, Container, isFem, QUICK_KEYS, VESSEL_ART } from '@/lib/model';
-import { pickBackup, shareBackup } from '@/lib/backupFile';
+import { blankContainer, Container, isFem, logToCsv, QUICK_KEYS, VESSEL_ART } from '@/lib/model';
+import { pickBackup, shareBackup, shareCsv } from '@/lib/backupFile';
+import { router } from 'expo-router';
+import { usePlus } from '@/lib/plus';
+import { FREE_CONTAINERS } from '@/lib/features';
 import { DrinkArt } from '@/components/DrinkArt';
 import { formatInterval, sipPlan } from '@/lib/plan';
 import { computeGoal, isFarAbove, NEEDS, RESTRICTION_NOTE, SEXES, sweatLimitKg } from '@/lib/goal';
@@ -39,11 +42,17 @@ const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
 export default function Profilo() {
   const insets = useSafeAreaInsets();
-  const { settings: s, updateSettings, goal, breakdown, total, stats, resetAll, saveContainer, deleteContainer, exportBackup, importBackup } = useSipp();
+  const { settings: s, log, updateSettings, goal, breakdown, total, stats, resetAll, saveContainer, deleteContainer, exportBackup, importBackup } = useSipp();
+  const { plus } = usePlus();
   const [editing, setEditing] = useState<Container | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const openEditor = (c?: Container) => {
+    // oltre i contenitori gratuiti serve Plus (chi li aveva già li tiene)
+    if (!c && !plus && s.containers.length >= FREE_CONTAINERS) {
+      router.push('/plus');
+      return;
+    }
     setEditing(c ?? blankContainer());
     setEditOpen(true);
   };
@@ -60,6 +69,18 @@ export default function Profilo() {
       setBackupMsg(r === 'ok' ? 'Backup pronto: conservalo dove preferisci (File, Drive, email).' : 'La condivisione non è disponibile su questo dispositivo.');
     } catch {
       setBackupMsg('Non è stato possibile creare il backup. Riprova.');
+    }
+  };
+  const doCsv = async () => {
+    if (!plus) {
+      router.push('/plus');
+      return;
+    }
+    try {
+      await shareCsv(logToCsv(log, (k) => bev(k as Parameters<typeof bev>[0]).label));
+      setBackupMsg('Storico esportato in CSV.');
+    } catch {
+      setBackupMsg('Non è stato possibile esportare. Riprova.');
     }
   };
   const doImport = async () => {
@@ -158,6 +179,25 @@ export default function Profilo() {
           </Glass>
         </Reveal>
 
+        <Reveal delay={stagger * 1.5} style={{ marginTop: 14 }}>
+          <PressableScale onPress={() => router.push('/plus')} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={plus ? 'Sipp Plus attivo' : 'Scopri Sipp Plus'}>
+            <Glass radius={24} style={styles.plusCard}>
+              <View style={styles.plusIcon}>
+                <Icon name="spark" size={20} color={C.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T variant="headline" size={16}>
+                  Sipp Plus
+                </T>
+                <T variant="body" size={13} color={C.muted}>
+                  {plus ? 'Attivo. Grazie per sostenere Sipp.' : 'Tendenze lunghe, contenitori senza limiti, CSV'}
+                </T>
+              </View>
+              <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
+            </Glass>
+          </PressableScale>
+        </Reveal>
+
         <Section title="Per il calcolo" delay={stagger * 2}>
           <Glass radius={26} style={styles.card}>
             <View style={{ paddingTop: 16, paddingBottom: 14 }}>
@@ -240,7 +280,8 @@ export default function Profilo() {
               <View style={styles.addRound}>
                 <Icon name="plus" size={16} color={C.white} stroke={2.2} />
               </View>
-              <T style={styles.addLink}>{s.containers.length ? 'Aggiungi un altro contenitore' : 'Aggiungi il tuo contenitore'}</T>
+              <T style={[styles.addLink, { flex: 1 }]}>{s.containers.length ? 'Aggiungi un altro contenitore' : 'Aggiungi il tuo contenitore'}</T>
+              {!plus && s.containers.length >= FREE_CONTAINERS ? <PlusBadge /> : null}
             </Pressable>
           </Glass>
         </Section>
@@ -387,6 +428,17 @@ export default function Profilo() {
                 </View>
               </PressableScale>
             </Row>
+            <Row title="Esporta in CSV" hint="Tutto lo storico in un foglio per Excel o Numbers.">
+              <PressableScale onPress={doCsv} scaleTo={0.94} accessibilityLabel={plus ? 'Esporta in CSV' : 'Esporta in CSV, funzione di Sipp Plus'}>
+                {plus ? (
+                  <View style={styles.smallBtn}>
+                    <T style={styles.smallBtnText}>Esporta</T>
+                  </View>
+                ) : (
+                  <PlusBadge />
+                )}
+              </PressableScale>
+            </Row>
             <Row title="Ripristina da un backup" hint={backupMsg ?? 'Sostituisce i dati attuali con quelli del file.'}>
               <PressableScale onPress={doImport} scaleTo={0.94}>
                 <View style={[styles.smallBtn, { backgroundColor: 'rgba(10,149,255,0.12)' }]}>
@@ -449,6 +501,15 @@ export default function Profilo() {
           </PressableScale>
         </View>
       </Sheet>
+    </View>
+  );
+}
+
+function PlusBadge() {
+  return (
+    <View style={styles.plusBadge}>
+      <Icon name="lock" size={12} color={C.azureDeep} stroke={2.2} />
+      <T style={styles.plusBadgeText}>Plus</T>
     </View>
   );
 }
@@ -541,6 +602,10 @@ const styles = StyleSheet.create({
   bevRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
   bevIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   bevCol: { width: 72, textAlign: 'right' },
+  plusCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  plusIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  plusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(10,149,255,0.12)' },
+  plusBadgeText: { fontFamily: F.semibold, fontSize: 13, color: C.azureDeep },
   note: { flexDirection: 'row', gap: 10, padding: 16, borderRadius: 22, backgroundColor: 'rgba(11,18,22,0.04)' },
   reset: { fontFamily: F.semibold, fontSize: 15, color: C.danger },
 });

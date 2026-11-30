@@ -22,6 +22,7 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4). Prova nel browser: http
 - **Traguardi** che premiano la costanza, mai la quantità.
 - **Backup**: esporta e ripristina un file con tutti i dati (Profilo). Migrazione automatica dai dati delle versioni precedenti.
 - **Widget** Home e schermata di blocco (da verificare sul telefono).
+- **Sipp Plus** (1,99 € al mese o 19,99 € per sempre): tendenze di 30 e 90 giorni, contenitori senza limiti, esportazione CSV. Il resto è gratis, senza pubblicità. Acquisti con RevenueCat, da attivare negli store ([`docs/SIPP-PLUS.md`](docs/SIPP-PLUS.md)).
 - **Accessibilità**: etichette per VoiceOver/TalkBack, livelli leggibili anche senza colori, cursori regolabili da lettore di schermo, Riduci movimento rispettato.
 
 ## Design
@@ -60,5 +61,5 @@ src/widgets/        widget iOS (SwiftUI) e Android (Jetpack Compose) con expo-wi
 
 ## Pubblicarla
 
-Checklist completa in [`docs/PUBBLICAZIONE.md`](docs/PUBBLICAZIONE.md), bozza dell'informativa in [`docs/PRIVACY.md`](docs/PRIVACY.md), idee per una futura versione Plus (non attiva) in [`docs/SIPP-PLUS.md`](docs/SIPP-PLUS.md).
+Checklist completa in [`docs/PUBBLICAZIONE.md`](docs/PUBBLICAZIONE.md), bozza dell'informativa in [`docs/PRIVACY.md`](docs/PRIVACY.md), piano Sipp Plus (pronto, da attivare) in [`docs/SIPP-PLUS.md`](docs/SIPP-PLUS.md).
 Identificativo: `com.lucsal2603.sipp`; dopo la prima pubblicazione non si può cambiare.

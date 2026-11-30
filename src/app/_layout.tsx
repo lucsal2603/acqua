@@ -9,6 +9,7 @@ import {
 import { useFonts } from 'expo-font';
 // task dei tasti nelle notifiche: va definito all'avvio, a livello di modulo
 import '@/lib/notificationTask';
+import { PlusProvider } from '@/lib/plus';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -63,6 +64,7 @@ function Root() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="bevi" />
+        <Stack.Screen name="plus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
       <CelebrationHost />
       {showIntro ? <IntroOverlay onDone={() => setIntroDone(true)} /> : null}
@@ -75,7 +77,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SippProvider>
-        <Root />
+        <PlusProvider>
+          <Root />
+        </PlusProvider>
       </SippProvider>
     </SafeAreaProvider>
   );

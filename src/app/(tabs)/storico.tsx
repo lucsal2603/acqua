@@ -19,6 +19,8 @@ import type { Drink, Log } from '@/lib/model';
 import { caffeineOfDay, realDrinks, sumDay, waterOfDay } from '@/lib/model';
 import { computeInsights, weekdayName } from '@/lib/insights';
 import { EntryRow, EntrySheet } from '@/components/EntrySheet';
+import { router } from 'expo-router';
+import { usePlus } from '@/lib/plus';
 import { bev, drinkArt, glassPhrase, hydration } from '@/lib/drinks';
 import { DrinkArt } from '@/components/DrinkArt';
 import { dur, ease, stagger } from '@/lib/motion';
@@ -133,15 +135,47 @@ export default function Storico() {
 
 /* ----------------------------- TENDENZE ----------------------------- */
 
+const SPANS = [7, 30, 90] as const;
+
+/** Titolo della sezione con la scelta del periodo: 30 e 90 giorni sono Sipp Plus. */
+function TrendHead({ span, setSpan }: { span: number; setSpan: (n: number) => void }) {
+  const { plus } = usePlus();
+  return (
+    <View style={styles.trendHead}>
+      <T variant="label" style={{ marginLeft: 4, flex: 1 }}>
+        Tendenze
+      </T>
+      {SPANS.map((n) => {
+        const on = span === n;
+        const locked = n > 7 && !plus;
+        return (
+          <Pressable
+            key={n}
+            onPress={() => (locked ? router.push('/plus') : setSpan(n))}
+            style={[styles.spanChip, on && styles.spanChipOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${n} giorni${locked ? ', Sipp Plus' : ''}`}
+          >
+            {locked ? <Icon name="lock" size={11} color={C.muted} stroke={2.2} /> : null}
+            <T style={[styles.spanText, on && { color: C.white }]}>{n} g</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function TrendCard() {
   const { log, today, settings } = useSipp();
-  const i = computeInsights(log, today, settings, 7);
+  const [span, setSpan] = useState(7);
+  const i = computeInsights(log, today, settings, span);
+  const periodo = span === 7 ? 'negli ultimi 7 giorni' : `negli ultimi ${span} giorni`;
+  const prima = span === 7 ? 'della settimana prima' : `dei ${span} giorni prima`;
   if (i.logged < 2) {
     return (
       <Reveal delay={stagger * 9}>
-        <T variant="label" style={{ marginBottom: 10, marginLeft: 4 }}>
-          Tendenze
-        </T>
+        <TrendHead span={span} setSpan={setSpan} />
         <Glass radius={24} style={{ padding: 18 }}>
           <T variant="body" size={15}>
             Dopo qualche giorno di registrazioni qui trovi le tue abitudini: media, costanza e i momenti della giornata in cui bevi meno.
@@ -155,7 +189,7 @@ function TrendCard() {
   const lines: { icon: 'chart' | 'target' | 'calendar' | 'sunrise' | 'drop'; text: string }[] = [
     {
       icon: 'chart',
-      text: `In media ${avgG === 1 ? 'un bicchiere' : `${avgG} bicchieri`} al giorno negli ultimi 7 giorni${diff ? `, ${diff > 0 ? `${diff} in più` : `${-diff} in meno`} della settimana prima` : diff === 0 ? ', come la settimana prima' : ''}.`,
+      text: `In media ${avgG === 1 ? 'un bicchiere' : `${avgG} bicchieri`} al giorno ${periodo}${diff ? `, ${diff > 0 ? `${diff} in più` : `${-diff} in meno`} ${prima}` : diff === 0 ? `, come ${span === 7 ? 'la settimana prima' : 'nel periodo prima'}` : ''}.`,
     },
     { icon: 'target', text: `Obiettivo raggiunto in ${i.goalDays} giorni su ${i.logged} registrati (${Math.round(i.goalPct * 100)}%).` },
   ];
@@ -164,9 +198,7 @@ function TrendCard() {
   if (i.waterShare < 0.98) lines.push({ icon: 'drop', text: `${Math.round(i.waterShare * 100)}% acqua, ${100 - Math.round(i.waterShare * 100)}% altre bevande.` });
   return (
     <Reveal delay={stagger * 9}>
-      <T variant="label" style={{ marginBottom: 10, marginLeft: 4 }}>
-        Tendenze
-      </T>
+      <TrendHead span={span} setSpan={setSpan} />
       <Glass radius={24} style={{ paddingHorizontal: 18 }}>
         {lines.map((l, k) => (
           <View key={k} style={[styles.trend, k > 0 && styles.entryBorder]}>
@@ -666,6 +698,10 @@ const styles = StyleSheet.create({
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
   addText: { fontFamily: F.semibold, fontSize: 15, color: C.azureDeep },
   delBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,18,22,0.05)' },
+  trendHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  spanChip: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 32, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(11,18,22,0.06)' },
+  spanChipOn: { backgroundColor: C.ink },
+  spanText: { fontFamily: F.semibold, fontSize: 13, color: C.ink },
   trend: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   trendIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   undoBtn: { backgroundColor: C.ink, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 },
