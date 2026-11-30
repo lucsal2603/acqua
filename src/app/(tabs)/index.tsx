@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
   portionText: { fontFamily: F.semibold, fontSize: 12, color: C.ink },
   addBtn: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 12 },
   addText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
-  subLink: { fontFamily: F.semibold, fontSize: 14, color: C.dot },
+  subLink: { fontFamily: F.semibold, fontSize: 14, color: C.azureDeep },
   recapLink: { fontFamily: F.semibold, fontSize: 15, marginTop: 12 },
   hint: { fontFamily: F.regular, fontSize: 13, color: C.muted },
   toastIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },

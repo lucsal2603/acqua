@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   levelChipOn: { backgroundColor: C.dot },
   levelChipText: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   secondary: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,149,255,0.12)' },
-  secondaryText: { fontFamily: F.semibold, fontSize: 16, color: C.dot },
+  secondaryText: { fontFamily: F.semibold, fontSize: 16, color: C.azureDeep },
 });
 
 /* ---------------- scelta della bevanda ---------------- */

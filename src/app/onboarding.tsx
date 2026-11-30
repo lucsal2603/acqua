@@ -570,7 +570,7 @@ const styles = StyleSheet.create({
   primaryText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(11,18,22,0.2)', alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: C.white, borderColor: C.white },
-  link: { fontFamily: F.semibold, fontSize: 15, color: C.dot },
+  link: { fontFamily: F.semibold, fontSize: 15, color: C.azureDeep },
   nameInput: { flex: 1, height: 44, borderRadius: 14, paddingHorizontal: 12, backgroundColor: 'rgba(11,18,22,0.05)', fontFamily: F.semibold, fontSize: 17, color: C.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, height: 38, borderRadius: 19, backgroundColor: 'rgba(11,18,22,0.06)', justifyContent: 'center' },

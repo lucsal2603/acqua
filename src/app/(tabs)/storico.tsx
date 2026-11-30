@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
   entryIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   logHead: { marginTop: 26, marginBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   addLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 4 },
-  addText: { fontFamily: F.semibold, fontSize: 15, color: C.dot },
+  addText: { fontFamily: F.semibold, fontSize: 15, color: C.azureDeep },
   delBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,18,22,0.05)' },
   trend: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   trendIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(10,149,255,0.1)', alignItems: 'center', justifyContent: 'center' },

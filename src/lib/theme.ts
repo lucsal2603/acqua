@@ -4,11 +4,11 @@ export const C = {
   paperDeep: '#E2EFF6',
   ink: '#0B1216',
   inkSoft: '#3B4A54',
-  muted: '#7A8A95',
+  muted: '#5E6D78', // 4,7:1 o più su carta e vetro (WCAG AA)
   hairline: 'rgba(11,18,22,0.08)',
   dot: '#0A95FF', // il punto del marchio
   azure: '#0A95FF',
-  azureDeep: '#0670D9',
+  azureDeep: '#0670D9', // per i link testuali piccoli: contrasto AA sul bianco
   azureLight: '#C4E6FF',
   aqua: '#7FD0FF',
   waterTop: '#8AD6FF',

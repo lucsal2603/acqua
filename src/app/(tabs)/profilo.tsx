@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   contRow: { paddingVertical: 14, gap: 10 },
   contItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
   addRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
-  addLink: { fontFamily: F.semibold, fontSize: 16, color: C.dot },
+  addLink: { fontFamily: F.semibold, fontSize: 16, color: C.azureDeep },
   smallBtn: { height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
   smallBtnText: { fontFamily: F.semibold, fontSize: 14, color: C.white },
   sheetBtn: { height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
