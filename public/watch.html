@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sipp per Apple Watch, anteprima</title>
+<meta name="theme-color" content="#F4F8F9">
+<style>
+  :root { --dot: #0A95FF; --deep: #0763D6; --top: #8AD6FF; --ink: #0B1216; --paper: #F4F8F9; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: radial-gradient(120% 80% at 50% 0%, #FFFFFF 0%, var(--paper) 45%, #DCEEFA 100%);
+    color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 32px 16px 40px; user-select: none;
+  }
+  h1 { font-size: 28px; letter-spacing: -0.6px; margin: 0 0 6px; text-align: center; }
+  h1 span { color: var(--dot); }
+  .lead { margin: 0 0 28px; color: #3B4A54; font-size: 15px; text-align: center; max-width: 360px; line-height: 1.45; }
+
+  /* orologio */
+  .watch { position: relative; width: 250px; height: 300px; margin-top: 56px; }
+  .band { position: absolute; left: 50%; width: 156px; height: 70px; transform: translateX(-50%); background: linear-gradient(180deg, #2A3036, #1A1E22); }
+  .band.top { top: -52px; border-radius: 22px 22px 8px 8px; }
+  .band.bottom { bottom: -52px; border-radius: 8px 8px 22px 22px; }
+  .case { position: absolute; inset: 0; border-radius: 64px; background: linear-gradient(145deg, #3A4148, #15191C); padding: 12px; box-shadow: 0 30px 60px rgba(7,99,214,.25), inset 0 1px 1px rgba(255,255,255,.25); }
+  .crown { position: absolute; right: -9px; top: 78px; width: 12px; height: 46px; border-radius: 6px; background: linear-gradient(90deg, #2B3136, #50585F); }
+  .button { position: absolute; right: -6px; top: 150px; width: 8px; height: 40px; border-radius: 4px; background: #2B3136; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 52px; overflow: hidden; background: #000; color: #fff; }
+
+  /* app */
+  .app { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px 14px 16px;
+    background: linear-gradient(180deg, rgba(10,149,255,.35), #000 75%); }
+  .time { position: absolute; top: 14px; right: 26px; font-size: 14px; font-weight: 600; }
+  .title { position: absolute; top: 14px; left: 26px; font-size: 14px; font-weight: 600; color: var(--dot); }
+  .ring { position: relative; width: 112px; height: 112px; margin-top: 10px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .bg { stroke: rgba(255,255,255,.15); }
+  .ring .fg { transition: stroke-dashoffset .6s cubic-bezier(.23,1,.32,1); }
+  .count { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .num { font-family: ui-rounded, "SF Pro Rounded", system-ui; font-weight: 700; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .of { font-size: 13px; color: rgba(255,255,255,.6); margin-top: 2px; }
+  .status { font-size: 13px; text-align: center; min-height: 18px; }
+  .status.done { color: var(--dot); font-weight: 600; }
+  .add { border: 0; border-radius: 999px; background: var(--dot); color: #fff; font: 600 16px -apple-system, system-ui; padding: 10px 0; width: 100%; cursor: pointer; transition: transform .12s; }
+  .add:active { transform: scale(.95); }
+
+  /* notifica */
+  .notif { position: absolute; inset: 0; background: #000; padding: 22px 14px 14px; display: flex; flex-direction: column; gap: 8px; transform: translateY(100%); transition: transform .45s cubic-bezier(.23,1,.32,1); }
+  .notif.show { transform: translateY(0); }
+  .card { background: #222629; border-radius: 22px; padding: 12px; cursor: pointer; }
+  .from { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,.6); margin-bottom: 4px; }
+  .icon { width: 18px; height: 18px; border-radius: 9px; background: linear-gradient(180deg, var(--top), var(--deep)); }
+  .ntitle { font-weight: 600; font-size: 15px; }
+  .nbody { font-size: 13px; color: rgba(255,255,255,.8); margin-top: 2px; line-height: 1.3; }
+  .action { border: 0; border-radius: 999px; background: #222629; color: #fff; font: 600 14px -apple-system, system-ui; padding: 10px; cursor: pointer; }
+  .action.primary { color: var(--dot); }
+
+  .controls { margin-top: 84px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .controls button { border: 0; border-radius: 999px; padding: 12px 18px; font: 600 15px -apple-system, system-ui; cursor: pointer; }
+  .primary-btn { background: var(--ink); color: #fff; }
+  .ghost { background: rgba(11,18,22,.07); color: var(--ink); }
+  .note { margin-top: 18px; font-size: 13px; color: #5E6D78; text-align: center; max-width: 360px; line-height: 1.45; }
+  @media (prefers-reduced-motion: reduce) { .ring .fg, .notif { transition: none; } }
+</style>
+</head>
+<body>
+  <h1>Sipp per Apple Watch<span>.</span></h1>
+  <p class="lead">Tocca “+ Bicchiere” sull’orologio, oppure prova una notifica: tocca la notifica per aprire Sipp, o segna il bicchiere dal tasto.</p>
+
+  <div class="watch" aria-label="Anteprima di Apple Watch">
+    <div class="band top"></div><div class="band bottom"></div>
+    <div class="crown"></div><div class="button"></div>
+    <div class="case">
+      <div class="screen">
+        <div class="app" id="app">
+          <div class="title">Sipp</div>
+          <div class="time" id="clock">16:05</div>
+          <div class="ring" role="img" id="ring" aria-label="">
+            <svg viewBox="0 0 112 112" aria-hidden="true">
+              <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8AD6FF"/><stop offset=".5" stop-color="#0A95FF"/><stop offset="1" stop-color="#0763D6"/></linearGradient></defs>
+              <circle class="bg" cx="56" cy="56" r="49" fill="none" stroke-width="10"/>
+              <circle class="fg" id="fg" cx="56" cy="56" r="49" fill="none" stroke="url(#g)" stroke-width="10" stroke-linecap="round"/>
+            </svg>
+            <div class="count"><div class="num" id="num">4</div><div class="of" id="of">su 7</div></div>
+          </div>
+          <div class="status" id="status">Prossimo alle 16:20</div>
+          <button class="add" id="add" aria-label="Ho bevuto un bicchiere">+ Bicchiere</button>
+        </div>
+
+        <div class="notif" id="notif" aria-live="polite">
+          <div class="card" id="card" role="button" aria-label="Apri Sipp">
+            <div class="from"><span class="icon"></span>SIPP<span style="margin-left:auto">adesso</span></div>
+            <div class="ntitle">Un bicchiere d’acqua?</div>
+            <div class="nbody" id="nbody">Ne mancano circa 3 per oggi.</div>
+          </div>
+          <button class="action primary" id="drank">Ho bevuto un bicchiere</button>
+          <button class="action" id="dismiss">Chiudi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary-btn" id="ping">Mostra una notifica</button>
+    <button class="ghost" id="reset">Ricomincia</button>
+  </div>
+  <p class="note">È un’anteprima nel browser della schermata dell’app per Apple Watch. L’app vera gira sull’orologio e si prova con TestFlight.</p>
+
+<script>
+  const GOAL = 7, ML = 250, GOAL_ML = 1600;
+  let total = 4 * ML; // ml di oggi
+  const C = 2 * Math.PI * 49;
+  const $ = (id) => document.getElementById(id);
+  $('fg').style.strokeDasharray = C;
+
+  // stessa regola dell'app: mai "pieno" se non lo è
+  const drunk = () => { const n = Math.round(total / ML); return total >= GOAL_ML ? Math.max(n, GOAL) : Math.min(n, GOAL - 1); };
+  const hhmm = (d) => d.toTimeString().slice(0, 5);
+  function render() {
+    const p = Math.min(total / GOAL_ML, 1), n = drunk(), done = total >= GOAL_ML;
+    $('fg').style.strokeDashoffset = C * (1 - p);
+    $('num').textContent = n;
+    $('of').textContent = 'su ' + GOAL;
+    $('ring').setAttribute('aria-label', n + ' bicchieri su ' + GOAL);
+    const next = new Date(); next.setMinutes(next.getMinutes() + 130);
+    $('status').textContent = done ? 'Obiettivo raggiunto' : 'Prossimo alle ' + hhmm(next);
+    $('status').className = 'status' + (done ? ' done' : '');
+    const left = Math.max(GOAL - n, 1);
+    $('nbody').textContent = 'Ne mancano circa ' + left + (left === 1 ? ' per oggi.' : ' per oggi.');
+    $('clock').textContent = hhmm(new Date());
+  }
+  function add() { total += ML; if (navigator.vibrate) navigator.vibrate(30); render(); }
+  const hide = () => $('notif').classList.remove('show');
+  $('add').onclick = add;
+  $('ping').onclick = () => { if (total >= GOAL_ML) total = 4 * ML; render(); $('notif').classList.add('show'); };
+  $('card').onclick = hide;                       // toccando la notifica si apre Sipp
+  $('drank').onclick = () => { hide(); setTimeout(add, 350); };
+  $('dismiss').onclick = hide;
+  $('reset').onclick = () => { total = 4 * ML; hide(); render(); };
+  render(); setInterval(() => ($('clock').textContent = hhmm(new Date())), 20000);
+</script>
+</body>
+</html>
