@@ -7,9 +7,8 @@ a prepararla. Le caselle spuntate sono già pronte nel progetto.
 - [x] Nome: Sipp. Identificativo: `com.lucsal2603.sipp` (iOS e Android), schema `sipp://`
 - [x] Icona (`assets/icon.png`, icona adattiva Android su bianco) e splash
 - [ ] Verificare che il nome "Sipp" sia libero negli store e come marchio (EUIPO/UIBM)
-- [ ] Sottotitolo (iOS, 30 caratteri) e descrizione breve (Android, 80 caratteri)
-- [ ] Descrizione completa in italiano (ed eventualmente inglese)
-- [ ] Parole chiave (iOS): acqua, idratazione, bere, promemoria, borraccia…
+- [x] Nome, sottotitolo, parole chiave, testo promozionale e descrizione: `store/TESTI.md`
+- [ ] Descrizione breve per Android (80 caratteri) ed eventuale versione inglese
 - [ ] Categoria: Salute e fitness
 
 ## Account e build
@@ -44,7 +43,7 @@ a prepararla. Le caselle spuntate sono già pronte nel progetto.
 - [ ] Consigliata una rilettura dei testi da parte di un medico o dietista
 
 ## Materiali per gli store
-- [ ] Screenshot iPhone 6,9" e 6,5" (e iPad se supportato: oggi `supportsTablet` va deciso)
+- [x] Screenshot iPhone 6,9" (`store/screenshot-1…5.png`, da rifare dall'iPhone prima dell'invio) e video di anteprima (`store/anteprima-app-store.mp4`); solo iPhone, niente iPad
 - [ ] Screenshot Android telefono, immagine in evidenza 1024×500
 - [ ] Testo alternativo e note per la revisione Apple (come provare le notifiche)
 - [ ] URL di supporto e URL della privacy policy
