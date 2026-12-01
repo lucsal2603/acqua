@@ -13,7 +13,7 @@ export type SipPlan = { sipMl: number; intervalMin: number; count: number };
  */
 export function sipPlan(goal: number, s: Settings): SipPlan {
   const awake = Math.max((s.sleepHour - s.wakeHour) * 60, 60);
-  const count = Math.max(1, Math.round(goal / SIP));
+  const count = Math.max(1, Math.ceil(goal / SIP - 0.05)); // per eccesso: i sorsi devono bastare a raggiungere l'obiettivo
   const intervalMin = Math.max(20, Math.round(awake / count / 5) * 5);
   const sipMl = Math.max(50, Math.round(goal / count / 50) * 50);
   return { sipMl, intervalMin, count };
@@ -127,7 +127,7 @@ export function buildReminders(
   });
 
   // domani: promemoria normali (si può bere anche senza aprire l'app)
-  const absence = s.absenceNudges ? absenceMessages(streak, Math.round(goal / 250)) : [];
+  const absence = s.absenceNudges ? absenceMessages(streak, Math.max(1, Math.ceil(goal / 250 - 0.05))) : [];
   const nudge1 = absence.find((a) => a.day === 1);
   daySips(dayAt(1), goal, s).forEach((date, j) => {
     // niente promemoria a ridosso del messaggio di assenza

@@ -19,9 +19,10 @@ Nessuna pubblicità.
 Idee per il futuro (non promesse nell'app finché non esistono): Apple Salute, temi e icone alternative.
 
 ## Dove compare
-- Alla fine della registrazione iniziale, una volta sola, con "Continua gratis" sempre visibile.
+- Una volta sola, dopo il **primo obiettivo raggiunto**: un piccolo invito sotto il "Ben fatto!",
+  non a schermo intero (chi non ha ancora provato l'app difficilmente paga).
 - Nel Profilo (scheda "Sipp Plus") e toccando una funzione col lucchetto.
-Mai a sorpresa durante l'uso normale.
+Mai durante la registrazione iniziale, mai a sorpresa durante l'uso.
 
 ## Prezzi
 | Prodotto | Prezzo | Tipo |

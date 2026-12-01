@@ -17,10 +17,11 @@ import { Water } from '@/components/Water';
 import { bottleType, capacityLabel, isBottle, sizesFor } from '@/components/ContainerForm';
 import { DrinkArt } from '@/components/DrinkArt';
 import { computeGoal, Needs, NEEDS, RESTRICTION_NOTE, Sex, SEXES, sweatLimitKg } from '@/lib/goal';
-import { glassPhrase } from '@/lib/drinks';
+import { glassPhrase, goalGlasses } from '@/lib/drinks';
 import { blankContainer, Container, DEFAULT_SETTINGS, DrinkStyle, QuickKey, VESSEL_ART } from '@/lib/model';
 import { dur, ease, stagger } from '@/lib/motion';
-import { formatInterval, sipPlan } from '@/lib/plan';
+import { daySips, formatInterval, sipPlan } from '@/lib/plan';
+import { hhmm } from '@/lib/format';
 import { askNotificationPermission } from '@/lib/reminders';
 import { useSipp } from '@/lib/store';
 import { C, F } from '@/lib/theme';
@@ -159,7 +160,6 @@ export default function Onboarding() {
     });
     // alla fine si presenta Sipp Plus, sempre saltabile con "Continua gratis"
     router.replace('/');
-    setTimeout(() => router.push({ pathname: '/plus', params: { da: 'benvenuto' } }), 60);
   };
 
   const wMinus = useRepeatPress(() => setWeight((w) => Math.max(30, w - 1)));
@@ -503,6 +503,14 @@ export default function Onboarding() {
 }
 
 /** Obiettivo raccontato in bottiglie da 1 litro, con l'invito ai promemoria. */
+/** Esempio concreto: i primi orari dei promemoria con sveglia e buonanotte predefinite. */
+function example(goal: number, glasses: number, interval: string): string {
+  // un giorno qualsiasi: contano solo ore e minuti (niente orologio durante il render)
+  const t = daySips(new Date(2000, 0, 1), goal, DEFAULT_SETTINGS).slice(0, 3).map((d) => hhmm(d));
+  if (t.length < 3) return `${glasses} bicchieri al giorno, uno ogni ${interval}.`;
+  return `Il primo alle ${t[0]}, poi alle ${t[1]} e alle ${t[2]}: uno ogni ${interval}. A obiettivo raggiunto si fermano.`;
+}
+
 function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual: boolean; glasses: number; interval: string }) {
   const shown = useCountUp(goal / 1000, 1200, { startFrom: 0, firstDuration: 1200, firstDelay: 200 });
   const bottles = Math.ceil(goal / 1000 - 0.04);
@@ -518,7 +526,12 @@ function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual:
           </T>
         </View>
       </Reveal>
-      <Reveal delay={stagger * 3} style={{ marginTop: 22 }}>
+      <Reveal delay={stagger * 2}>
+        <T variant="headline" size={18} color={C.inkSoft}>
+          Circa {goalGlasses(goal)} bicchieri d’acqua
+        </T>
+      </Reveal>
+      <Reveal delay={stagger * 3} style={{ marginTop: 20 }}>
         <Bottles goal={goal} />
         <T variant="headline" size={16} style={{ marginTop: 12 }}>
           Circa {bottles} {bottles === 1 ? 'bottiglia' : 'bottiglie'} da 1 litro
@@ -539,7 +552,7 @@ function GoalReveal({ goal, manual, glasses, interval }: { goal: number; manual:
               Ci pensiamo noi a ricordartelo
             </T>
             <T variant="body" size={13} color={C.muted} style={{ lineHeight: 18, marginTop: 2 }}>
-              {glasses} bicchieri al giorno, uno ogni {interval}.
+              {example(goal, glasses, interval)}
             </T>
           </View>
         </Glass>

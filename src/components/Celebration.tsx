@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { GLASS_ML, glasses } from '@/lib/drinks';
+import { drunkGlasses, goalGlasses } from '@/lib/drinks';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 import { Burst, BurstData, makeBurst } from './Effects';
@@ -11,7 +11,20 @@ import { PressableScale } from './PressableScale';
 import { T } from './Typo';
 
 /** Schermata di festa quando si raggiunge l'obiettivo del giorno. */
-export function Celebration({ total, goal, onClose, bottom }: { total: number; goal: number; onClose: () => void; bottom: number }) {
+export function Celebration({
+  total,
+  goal,
+  onClose,
+  bottom,
+  onPlus,
+}: {
+  total: number;
+  goal: number;
+  onClose: () => void;
+  bottom: number;
+  /** invito discreto a Sipp Plus: compare una volta sola, dopo il primo obiettivo raggiunto */
+  onPlus?: () => void;
+}) {
   const { width, height } = useWindowDimensions();
   const v = useSharedValue(0);
   const pop = useSharedValue(0);
@@ -43,15 +56,29 @@ export function Celebration({ total, goal, onClose, bottom }: { total: number; g
           <T style={styles.sub}>Obiettivo di oggi raggiunto</T>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 22 }}>
             <T variant="number" size={32}>
-              {glasses(total)}
+              {drunkGlasses(total, goal)}
             </T>
             <T variant="body" size={18} color={C.inkSoft} style={{ marginLeft: 6, marginBottom: 4 }}>
-              su {Math.round(goal / GLASS_ML)} bicchieri
+              su {goalGlasses(goal)} bicchieri
             </T>
           </View>
         </Animated.View>
       </View>
       <View style={[styles.actions, { bottom }]}>
+        {onPlus ? (
+          <PressableScale onPress={onPlus} scaleTo={0.98} style={{ marginBottom: 12 }} accessibilityRole="button" accessibilityLabel="Scopri Sipp Plus">
+            <View style={styles.invite}>
+              <View style={styles.inviteIcon}>
+                <Icon name="spark" size={18} color={C.white} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T style={styles.inviteTitle}>Ti piace Sipp?</T>
+                <T style={styles.inviteText}>Con Plus: tendenze di 30 e 90 giorni, contenitori senza limiti, CSV.</T>
+              </View>
+              <Icon name="chevronRight" size={16} color={C.muted} stroke={2} />
+            </View>
+          </PressableScale>
+        ) : null}
         <PressableScale onPress={onClose} haptic="light">
           <View style={styles.btn}>
             <T style={styles.btnText}>Continua</T>
@@ -67,6 +94,10 @@ const styles = StyleSheet.create({
   title: { fontFamily: F.bold, fontSize: 32, color: C.dot, letterSpacing: -0.6 },
   sub: { fontFamily: F.semibold, fontSize: 20, color: C.ink, marginTop: 10 },
   actions: { position: 'absolute', left: 24, right: 24 },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: 'rgba(11,18,22,0.06)' },
+  inviteIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
+  inviteTitle: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
+  inviteText: { fontFamily: F.regular, fontSize: 13, color: C.muted, lineHeight: 18 },
   btn: { height: 58, borderRadius: 999, backgroundColor: C.dot, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: F.semibold, fontSize: 17, color: C.white },
 });

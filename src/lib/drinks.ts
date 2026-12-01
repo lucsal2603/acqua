@@ -181,3 +181,16 @@ export function levelWord(level: number, fem = true): string {
   if (level > 0.02) return `Quasi vuot${e}`;
   return `Vuot${e}`;
 }
+
+/**
+ * Bicchieri dell'obiettivo: arrotondati per eccesso, così "N bicchieri" basta davvero
+ * a raggiungerlo (1,6 L = 7 bicchieri da 250 ml, non 6).
+ */
+export const goalGlasses = (goal: number) => Math.max(1, Math.ceil(goal / GLASS_ML - 0.05));
+
+/** Bicchieri bevuti mostrati accanto all'obiettivo: mai "pieno" se non lo è, mai "7 su 6". */
+export function drunkGlasses(total: number, goal: number): number {
+  const g = goalGlasses(goal);
+  const n = Math.round(total / GLASS_ML);
+  return total >= goal ? Math.max(n, g) : Math.min(n, g - 1);
+}

@@ -66,6 +66,8 @@ export type Settings = {
   recapReminder: boolean;
   /** messaggi quando non si apre l'app per un giorno o più */
   absenceNudges: boolean;
+  /** l'invito a Sipp Plus è già stato mostrato (una volta sola, dopo il primo obiettivo) */
+  plusInvited?: boolean;
   /** l'utente ha letto l'avviso per chi deve limitare i liquidi */
   restrictionNoted?: boolean;
 };
@@ -177,6 +179,7 @@ export function migrateSettings(raw: unknown): Settings {
     recapReminder: s.recapReminder === undefined ? true : !!s.recapReminder,
     absenceNudges: s.absenceNudges === undefined ? true : !!s.absenceNudges,
     restrictionNoted: !!s.restrictionNoted,
+    plusInvited: !!s.plusInvited,
   };
 }
 

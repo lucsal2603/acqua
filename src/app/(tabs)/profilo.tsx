@@ -12,7 +12,7 @@ import { Reveal } from '@/components/Reveal';
 import { T } from '@/components/Typo';
 import { useCountUp } from '@/components/useCountUp';
 import { ml } from '@/lib/format';
-import { bev, BEVERAGES, bevArt, caffeineLimit, caffeineOf, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
+import { bev, BEVERAGES, goalGlasses, bevArt, caffeineLimit, caffeineOf, glassPhrase, levelWord, QUICK_INFO, QuickKey } from '@/lib/drinks';
 import { capacityLabel, ContainerForm } from '@/components/ContainerForm';
 import { Sheet } from '@/components/Sheets';
 import { blankContainer, Container, isFem, logToCsv, QUICK_KEYS, VESSEL_ART } from '@/lib/model';
@@ -160,7 +160,7 @@ export default function Profilo() {
               </T>
             </View>
             <T variant="body" size={15} style={{ marginTop: 2 }}>
-              Circa {Math.round(goal / 250)} bicchieri d’acqua
+              Circa {goalGlasses(goal)} bicchieri d’acqua
             </T>
             <View style={styles.breakdown}>
               {manual ? (

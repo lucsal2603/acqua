@@ -18,7 +18,7 @@ import { T } from '@/components/Typo';
 import { useClock } from '@/components/useClock';
 import { useCountUp } from '@/components/useCountUp';
 import { WeekStrip } from '@/components/WeekStrip';
-import { BEVERAGES, bev, bevArt, caffeineOf, drinkArt, portionArt, DrinkKind, finishLabel, GLASS_ML, glassPhrase, glasses, hydration, isEstimate, levelWord, portionPhrase, quickPortions } from '@/lib/drinks';
+import { BEVERAGES, bev, bevArt, caffeineOf, drinkArt, portionArt, DrinkKind, finishLabel, drunkGlasses, glassPhrase, goalGlasses, hydration, isEstimate, levelWord, portionPhrase, quickPortions } from '@/lib/drinks';
 import { BeverageSheet, ContainerSheet, PartialSheet, RecapSheet } from '@/components/Sheets';
 import { dayLong, hhmm, monthName } from '@/lib/format';
 import { article, isFem, VESSEL_ART, withPrep } from '@/lib/model';
@@ -27,6 +27,8 @@ import { todaySips } from '@/lib/plan';
 import { onRecapOpened } from '@/lib/reminders';
 import { intro } from '@/lib/intro';
 import { UndoInfo, useSipp } from '@/lib/store';
+import { usePlus } from '@/lib/plus';
+import { router } from 'expo-router';
 import { dur, ease } from '@/lib/motion';
 import { C, F } from '@/lib/theme';
 
@@ -114,6 +116,15 @@ export default function Today() {
 
   // effetti
   const [celebrate, setCelebrate] = useState(false);
+  const { plus } = usePlus();
+  // l'invito a Plus si decide quando parte la festa e si mostra una volta sola
+  const [invitePlus, setInvitePlus] = useState(false);
+  const startCelebration = () => {
+    const first = !plus && !settings.plusInvited && settings.onboarded;
+    setInvitePlus(first);
+    if (first) updateSettings({ plusInvited: true });
+    setCelebrate(true);
+  };
   const [undo, setUndo] = useState<{ info: UndoInfo; phrase: string; art: ReturnType<typeof drinkArt> } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
@@ -128,7 +139,7 @@ export default function Today() {
       setTimeout(() => setBubbles((x) => x.filter((z) => z.id !== id)), 2600);
       if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (before < goal && before + gained >= goal) {
-        setTimeout(() => setCelebrate(true), 900);
+        setTimeout(startCelebration, 900);
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     }
@@ -178,21 +189,21 @@ export default function Today() {
     addMany(drinks);
     updateSettings({ recapDone: today });
     setRecap(false);
-    if (drinks.length && before < goal && before + gained >= goal) setTimeout(() => setCelebrate(true), 800);
+    if (drinks.length && before < goal && before + gained >= goal) setTimeout(startCelebration, 800);
   };
   const correctTotal = (target: number) => {
     const before = total;
     setDayTotal(today, target);
     updateSettings({ recapDone: today });
     setRecap(false);
-    if (before < goal && target >= goal) setTimeout(() => setCelebrate(true), 800);
+    if (before < goal && target >= goal) setTimeout(startCelebration, 800);
   };
   useEffect(() => onRecapOpened(() => setRecap(true)), []);
   const evening = now.getHours() >= Math.max(18, settings.sleepHour - 4);
   const showRecapLink = evening && settings.recapDone !== today;
 
   const title = reached ? 'Ben fatto!' : total === 0 ? 'Buongiorno!' : pct < 0.5 ? 'Continua così!' : 'Ci sei quasi!';
-  const goalGlasses = Math.round(goal / GLASS_ML);
+  const goalG = goalGlasses(goal);
   // il testo si adatta allo spazio tra la settimana e i controlli
   const extra = (showRecapLink ? 34 : 0) + (caffeine >= caffeineMax * 0.75 ? 24 : 0);
   const compact = heroH < 210 + extra;
@@ -242,10 +253,10 @@ export default function Today() {
           )}
           <View style={styles.amountRow}>
             <WaterText surface={surfaceNow} offsetY={0} dry={C.ink} wet={C.white} style={[styles.big, { fontSize: bigSize, lineHeight: bigSize * 1.02 }]}>
-              {glasses(shown)}
+              {drunkGlasses(shown, goal)}
             </WaterText>
             <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={[styles.goalText, { marginBottom: bigSize * 0.16 }]}>
-              su {goalGlasses} bicchieri
+              su {goalG} bicchieri
             </WaterText>
           </View>
           {!reached && nextSip ? (
@@ -255,7 +266,7 @@ export default function Today() {
           ) : null}
           {!reached && !nextSip && total > 0 ? (
             <WaterText surface={surfaceNow} offsetY={0} dry={C.inkSoft} wet="rgba(255,255,255,0.9)" style={styles.next}>
-              Ne mancano {glasses(left)}
+              Ne mancano {goalGlasses(left)}
             </WaterText>
           ) : null}
           {showRecapLink ? (
@@ -421,7 +432,22 @@ export default function Today() {
         onCorrect={correctTotal}
       />
 
-      {celebrate ? <Celebration total={total} goal={goal} onClose={() => setCelebrate(false)} bottom={bottomSpace + 12} /> : null}
+      {celebrate ? (
+        <Celebration
+          total={total}
+          goal={goal}
+          onClose={() => setCelebrate(false)}
+          bottom={bottomSpace + 12}
+          onPlus={
+            invitePlus
+              ? () => {
+                  setCelebrate(false);
+                  router.push('/plus');
+                }
+              : undefined
+          }
+        />
+      ) : null}
     </View>
   );
 }
