@@ -13,6 +13,7 @@ le parti native sono **compilate** (i bundle iOS e Android si generano senza err
 | Widget nella schermata Home (iOS e Android) | scritto con `expo-widgets`, da verificare | `src/widgets/` |
 | Widget nella schermata di blocco (iOS) | scritto (formati circolare e rettangolare), da verificare | `src/widgets/SippWidget.ios.tsx` |
 | Registrazione dal widget (iOS) | scritta, da verificare | pulsante interattivo "+250" |
+| App per Apple Watch (schermata unica, +1 bicchiere, sincronizzazione con iPhone) | scritta in SwiftUI, progetto Xcode verificato, **da compilare e provare** | `targets/watch/`, `modules/sipp-watch/` |
 | Collegamento diretto `sipp://bevi` | **fatto e provato sul web** | `src/app/bevi.tsx` |
 | Siri / Comandi Rapidi | **possibile già oggi col collegamento**; App Intents nativi non fatti | vedi sotto |
 | Apple Salute (HealthKit) | non fatto | vedi sotto |
@@ -25,6 +26,38 @@ npx eas-cli@latest build --profile development --platform ios      # oppure andr
 ```
 Poi installa la build, avvia `npx expo start --dev-client` e apri Sipp dall'app appena installata.
 Per Android il profilo `preview` produce un APK da installare direttamente.
+
+## Apple Watch
+Com'è fatta:
+- **Notifiche al polso:** i promemoria dell'iPhone arrivano da soli sull'orologio quando
+  l'iPhone è bloccato (lo fa iOS). Toccando la notifica si apre l'app Sipp sull'orologio.
+  Il tasto "Ho bevuto un bicchiere" sull'orologio segna il bicchiere dal polso.
+- **Una sola schermata:** anello di avanzamento, "5 su 7", ora del prossimo bicchiere (o
+  "Obiettivo raggiunto") e il pulsante "+ Bicchiere" con vibrazione.
+- **Sincronizzazione:** l'iPhone manda all'orologio lo stato del giorno a ogni cambiamento
+  (WatchConnectivity, contesto applicativo: arriva anche se l'app sull'orologio è chiusa).
+  I bicchieri segnati sul polso arrivano all'iPhone subito se è raggiungibile, altrimenti in
+  coda appena possibile, e vengono uniti allo storico senza doppioni. Niente server: i dati
+  passano solo tra i tuoi dispositivi.
+
+Come è costruita:
+- `targets/watch/`: app watchOS in SwiftUI (watchOS 10+, Apple Watch Series 4 e successivi),
+  aggiunta al progetto Xcode da `@bacons/apple-targets` (bundle `com.lucsal2603.sipp.watchkitapp`).
+- `modules/sipp-watch/`: modulo Expo locale in Swift per l'iPhone (WatchConnectivity).
+- `src/lib/watch.ts`: invio dello stato e unione dei bicchieri dal polso.
+
+Cosa è stato verificato qui: il prebuild genera correttamente il target dell'orologio,
+incorporato nell'app iPhone; i bundle JavaScript si compilano. **Non** è stato possibile
+compilare lo Swift (serve un Mac con Xcode o una build EAS) né provarlo su un orologio vero.
+
+Provarla sull'orologio:
+- Con la distribuzione interna (ad hoc) anche l'Apple Watch va registrato come dispositivo,
+  e il suo identificativo (UDID) non si ottiene con il QR code: è scomodo.
+- **Consigliato TestFlight** (test interno): nessuna registrazione di dispositivi, l'app
+  per l'orologio si installa da sola dall'app Watch sull'iPhone. Serve caricare la build su
+  App Store Connect (non è una pubblicazione: la vedono solo i tester che inviti, e il test
+  interno non passa dalla revisione). Comandi, solo con la tua approvazione:
+  `npx eas-cli@latest build --profile production --platform ios` e poi `npx eas-cli@latest submit --platform ios`.
 
 ## Siri e Comandi Rapidi (iOS)
 **Possibile già oggi, senza altro codice:**

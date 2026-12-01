@@ -76,7 +76,8 @@
           ]
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "@bacons/apple-targets"
     ],
     "scheme": "sipp",
     "experiments": {

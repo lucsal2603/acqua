@@ -1,0 +1,7 @@
+{
+  "name": "sipp-watch",
+  "version": "1.0.0",
+  "description": "Ponte tra Sipp per iPhone e l'app per Apple Watch (WatchConnectivity)",
+  "main": "index.ts",
+  "private": true
+}

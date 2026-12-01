@@ -54,6 +54,11 @@ a prepararla. Le caselle spuntate sono già pronte nel progetto.
 - [ ] Prova degli acquisti con un account Sandbox sul tuo iPhone
 - [ ] Accordo "Paid Apps" firmato e dati bancari/fiscali inseriti in App Store Connect
 
+## Apple Watch
+- [ ] Prova su orologio vero via TestFlight (vedi `docs/NATIVO.md`)
+- [ ] Screenshot per Apple Watch (obbligatori se l'app include l'app per l'orologio): si fanno dal simulatore o dall'orologio
+- [ ] Icona dell'app per l'orologio (generata da `assets/icon.png`): controllare che stia bene nel cerchio
+
 ## Dopo l'uscita
 - [ ] Aggiornamenti over-the-air per le correzioni JavaScript: `npx eas-cli@latest update`
 - [ ] Raccogliere recensioni e segnalazioni (nessuna analitica è inclusa: decidere se e come, aggiornando la privacy)

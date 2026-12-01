@@ -23,6 +23,11 @@ facoltative, servono solo ad adattare l'obiettivo e non lasciano mai il disposit
 I promemoria sono notifiche **locali**: vengono programmate dal dispositivo stesso, senza
 passare da server esterni. Puoi disattivarle dal Profilo o dalle impostazioni del sistema.
 
+## Apple Watch
+L'app per l'orologio riceve dall'iPhone lo stato del giorno (bicchieri, obiettivo, prossimo
+promemoria) e gli manda i bicchieri che segni dal polso. I dati passano direttamente tra i tuoi
+dispositivi, senza server.
+
 ## Widget
 Il widget legge dal dispositivo i dati del giorno per mostrarli; non li invia altrove.
 

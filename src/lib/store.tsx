@@ -4,11 +4,13 @@ import { AppState } from 'react-native';
 import { Achievement, ACHIEVEMENTS, isUnlocked } from './achievements';
 import { dayKey } from './dates';
 import { computeGoal, GoalBreakdown, goalInput } from './goal';
-import { caffeineLimit, DrinkKind } from './drinks';
+import { caffeineLimit, DrinkKind, drunkGlasses, goalGlasses } from './drinks';
 import { caffeineOfDay, cleanLog, Container, DEFAULT_SETTINGS, Drink, Log, makeBackup, migrateSettings, readBackup, Settings, sumDay, Unlocked } from './model';
 import { onDrinkAction, pullPendingDrinks, syncReminders } from './reminders';
 import { computeStats, Stats } from './stats';
 import { pullWidgetDrinks, pushWidget } from './widget';
+import { onWatchDrink, pullWatchDrinks, pushWatch } from './watch';
+import { todaySips } from './plan';
 
 // Le chiavi restano "v2": lo schema dentro è versionato (settings.schema) e migrato al caricamento.
 const K = { settings: 'sipp.v2.settings', log: 'sipp.v2.log', unlocked: 'sipp.v2.unlocked' };
@@ -155,7 +157,7 @@ export function SippProvider({ children }: { children: ReactNode }) {
       unlockedRef.current = parse(u) ?? {};
       setUnlocked(unlockedRef.current);
       // al primo caricamento i traguardi già maturati si sbloccano in silenzio
-      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks())];
+      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks()), ...pullWatchDrinks()];
       // l'obiettivo di oggi segue sempre il calcolo attuale (i giorni passati restano com'erano)
       const tk = dayKey();
       if (lg[tk] && lg[tk].goal !== goalOf(st)) lg[tk] = { ...lg[tk], goal: goalOf(st) };
@@ -170,8 +172,8 @@ export function SippProvider({ children }: { children: ReactNode }) {
       if (st !== 'active') return;
       setToday(dayKey());
       setOpenTick((n) => n + 1);
-      // bevute arrivate da fuori: widget e tasti delle notifiche
-      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks())];
+      // bevute arrivate da fuori: widget, tasti delle notifiche, Apple Watch
+      const external = [...(await pullWidgetDrinks()), ...(await pullPendingDrinks()), ...pullWatchDrinks()];
       if (external.length) commitLog(insertDrinks(logRef.current, external, goalOf(settingsRef.current)));
     });
     const timer = setInterval(() => setToday(dayKey()), 60_000);
@@ -190,6 +192,17 @@ export function SippProvider({ children }: { children: ReactNode }) {
     });
   }, [ready, commitLog]);
 
+  // bicchieri segnati sull'Apple Watch con l'app aperta
+  useEffect(() => {
+    if (!ready) return;
+    return onWatchDrink(() => {
+      const fromWatch = pullWatchDrinks();
+      if (!fromWatch.length) return;
+      setToday(dayKey());
+      commitLog(insertDrinks(logRef.current, fromWatch, goalOf(settingsRef.current)));
+    });
+  }, [ready, commitLog]);
+
   const stats = useMemo(() => computeStats(log), [log]);
   const todayDrinks = useMemo(() => log[today]?.drinks ?? [], [log, today]);
   const total = sumDay(log[today]);
@@ -202,6 +215,17 @@ export function SippProvider({ children }: { children: ReactNode }) {
     const last = todayDrinks.length ? todayDrinks[todayDrinks.length - 1].t : null;
     syncReminders(settings, goal, total, last, stats.streak);
     pushWidget({ day: today, total, goal, streak: stats.streak });
+    const next = settings.reminders ? todaySips(new Date(), last, total, goal, settings)[0] : undefined;
+    pushWatch({
+      day: today,
+      drunk: drunkGlasses(total, goal),
+      goalGlasses: goalGlasses(goal),
+      total,
+      goal,
+      glassMl: settings.quick.bicchiere,
+      next: next ? next.getTime() : 0,
+      watchT: todayDrinks.reduce((m, d) => (d.src === 'watch' ? Math.max(m, d.t) : m), 0),
+    });
   }, [ready, settings, goal, total, today, stats.streak, todayDrinks, openTick]);
 
   const addDrink = useCallback(

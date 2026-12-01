@@ -11,7 +11,7 @@ import type { Activity, Needs, Sex } from './goal';
  * Le voci `src: 'fix'` sono correzioni del totale (possono essere negative): contano nel totale
  * ma non come bevute.
  */
-export type DrinkSource = 'quick' | 'container' | 'recap' | 'manual' | 'fix' | 'widget' | 'notification';
+export type DrinkSource = 'quick' | 'container' | 'recap' | 'manual' | 'fix' | 'widget' | 'notification' | 'watch';
 export type Drink = { ml: number; t: number; kind?: DrinkKind; src?: DrinkSource; cid?: string; est?: boolean };
 export type Day = { drinks: Drink[]; goal: number };
 export type Log = Record<string, Day>; // chiave YYYY-MM-DD
@@ -184,7 +184,7 @@ export function migrateSettings(raw: unknown): Settings {
 }
 
 const KINDS = ['acqua', 'espresso', 'lungo', 'cappuccino', 'te', 'latte', 'succo', 'cola'];
-const SOURCES = ['quick', 'container', 'recap', 'manual', 'fix', 'widget', 'notification'];
+const SOURCES = ['quick', 'container', 'recap', 'manual', 'fix', 'widget', 'notification', 'watch'];
 
 /** Ripulisce un registro (dall'archivio o da un backup importato). */
 export function cleanLog(raw: unknown): Log {
@@ -299,7 +299,7 @@ export const blankContainer = (type: VesselType = 'borraccia', ml = 750, name?: 
 
 /** Storico in CSV (separatore ";" e virgola decimale, come vuole Excel in italiano). */
 export function logToCsv(log: Log, label: (k?: string) => string): string {
-  const SRC: Record<string, string> = { quick: 'rapido', container: 'contenitore', recap: 'riepilogo', manual: 'aggiunto dopo', fix: 'correzione', widget: 'widget', notification: 'notifica' };
+  const SRC: Record<string, string> = { quick: 'rapido', container: 'contenitore', recap: 'riepilogo', manual: 'aggiunto dopo', fix: 'correzione', widget: 'widget', notification: 'notifica', watch: 'Apple Watch' };
   const rows = ['data;ora;bevanda;ml;origine;stima'];
   for (const k of Object.keys(log).sort()) {
     for (const d of log[k].drinks) {

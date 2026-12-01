@@ -22,6 +22,7 @@ Video dell'animazione: [`anteprima.mp4`](anteprima.mp4). Prova nel browser: http
 - **Traguardi** che premiano la costanza, mai la quantità.
 - **Backup**: esporta e ripristina un file con tutti i dati (Profilo). Migrazione automatica dai dati delle versioni precedenti.
 - **Widget** Home e schermata di blocco (da verificare sul telefono).
+- **Apple Watch**: notifiche al polso, una schermata con "5 su 7", prossimo bicchiere e "+ Bicchiere", sincronizzata con l'iPhone (da compilare e provare: [`docs/NATIVO.md`](docs/NATIVO.md)).
 - **Sipp Plus** (1,99 € al mese o 19,99 € per sempre): tendenze di 30 e 90 giorni, contenitori senza limiti, esportazione CSV. Il resto è gratis, senza pubblicità. Acquisti con RevenueCat, da attivare negli store ([`docs/SIPP-PLUS.md`](docs/SIPP-PLUS.md)).
 - **Accessibilità**: etichette per VoiceOver/TalkBack, livelli leggibili anche senza colori, cursori regolabili da lettore di schermo, Riduci movimento rispettato.
 
@@ -49,6 +50,8 @@ src/app/            schermate (Expo Router): (tabs)/index, storico, traguardi, p
 src/components/     Glass, Water, WaterText, Effects, Controls, Icons, Typo…
 src/lib/            store, calcolo obiettivo, statistiche, traguardi, promemoria, widget
 src/widgets/        widget iOS (SwiftUI) e Android (Jetpack Compose) con expo-widgets
+targets/watch/      app per Apple Watch (SwiftUI)
+modules/sipp-watch/ ponte iPhone ↔ Apple Watch (modulo Expo locale, Swift)
 ```
 
 ## Provarla

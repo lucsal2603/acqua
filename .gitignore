@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# generati da @bacons/apple-targets a ogni prebuild
+targets/*/Assets.xcassets/
